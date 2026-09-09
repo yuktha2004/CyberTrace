@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Node / React
+node_modules/
+dist/
+.vite/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Uploaded / temporary evidence
+backend/uploads/
+backend/temp/
+
+# ML datasets and trained models
+ml/datasets/raw/
+ml/models/*.pkl
+ml/models/*.joblib
+
+# Database
+*.db
