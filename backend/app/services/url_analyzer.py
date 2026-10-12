@@ -1,118 +1,381 @@
-
 import ipaddress
-from urllib.parse import urlparse
+import re
+from urllib.parse import urlparse, unquote
 
 
-def analyze_url(url: str) -> dict:
-    """Produce a preliminary, explainable URL risk assessment."""
+SUSPICIOUS_TERMS = (
+    "login",
+    "verify",
+    "secure",
+    "account",
+    "update",
+    "password",
+    "wallet",
+    "payment",
+    "signin",
+    "sign-in",
+    "banking",
+    "credential",
+    "confirm",
+    "authentication",
+    "recover",
+    "suspended",
+    "unlock",
+    "urgent",
+    "validate",
+)
 
-    indicators = []
-    score = 0
+SHORTENER_DOMAINS = {
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "is.gd",
+    "cutt.ly",
+    "rb.gy",
+    "shorturl.at",
+    "ow.ly",
+    "buff.ly",
+    "rebrand.ly",
+    "tiny.cc",
+}
 
-    candidate = url.strip()
+SUSPICIOUS_FILE_EXTENSIONS = (
+    ".exe",
+    ".scr",
+    ".bat",
+    ".cmd",
+    ".msi",
+    ".apk",
+    ".js",
+    ".vbs",
+    ".ps1",
+)
 
-    if not candidate:
-        return {
-            "risk_score": 0,
-            "threat_category": "invalid_input",
-            "summary": "No URL was provided.",
-            "explanation": "Enter a URL to begin analysis.",
-            "indicators": [],
-        }
+MAX_URL_LENGTH = 2048
 
-    if "://" not in candidate:
-        candidate = "https://" + candidate
 
-    try:
-        parsed = urlparse(candidate)
-        hostname = parsed.hostname
-    except ValueError:
-        hostname = None
-        parsed = None
+def _result(
+    score: int,
+    category: str,
+    summary: str,
+    indicators: list[str],
+) -> dict:
+    """Return a consistent, explainable assessment."""
 
-    if not parsed or not hostname:
-        return {
-            "risk_score": 0,
-            "threat_category": "invalid_url",
-            "summary": "The URL could not be parsed.",
-            "explanation": "Check the URL format and try again.",
-            "indicators": [],
-        }
-
-    if parsed.scheme.lower() not in ("http", "https"):
-        indicators.append("Unsupported or unexpected URL scheme.")
-        score += 20
-
-    if parsed.scheme.lower() == "http":
-        indicators.append("The URL uses HTTP rather than HTTPS.")
-        score += 10
-
-    try:
-        ipaddress.ip_address(hostname)
-        indicators.append("The hostname is an IP address.")
-        score += 20
-    except ValueError:
-        pass
-
-    if "@" in parsed.netloc:
-        indicators.append("The URL contains an @ symbol in its authority.")
-        score += 20
-
-    if hostname.startswith("xn--") or ".xn--" in hostname:
-        indicators.append("The hostname contains an internationalized domain label.")
-        score += 15
-
-    if hostname.count(".") >= 4:
-        indicators.append("The hostname contains an unusually high number of dots.")
-        score += 10
-
-    if len(candidate) > 100:
-        indicators.append("The URL is unusually long.")
-        score += 10
-
-    suspicious_terms = (
-        "login", "verify", "secure", "account",
-        "update", "password", "wallet", "payment",
-    )
-
-    matched_terms = [
-        term for term in suspicious_terms
-        if term in candidate.lower()
-    ]
-
-    if matched_terms:
-        indicators.append(
-            "Potentially sensitive terms appear in the URL: "
-            + ", ".join(matched_terms)
-            + ". These terms alone do not prove maliciousness."
-        )
-        score += min(15, len(matched_terms) * 5)
-
-    score = min(score, 100)
-
-    if score >= 60:
-        category = "high_suspicion"
-    elif score >= 30:
-        category = "moderate_suspicion"
-    elif score > 0:
-        category = "low_suspicion"
-    else:
-        category = "no_obvious_indicators"
-
-    if indicators:
-        summary = "The URL contains indicators that warrant further review."
-        explanation = " ".join(indicators)
-    else:
-        summary = "No configured suspicious indicators were detected."
-        explanation = (
-            "This preliminary check found no configured indicators. "
-            "It does not establish that the URL is safe."
-        )
+    score = max(0, min(int(score), 100))
 
     return {
         "risk_score": score,
         "threat_category": category,
         "summary": summary,
-        "explanation": explanation,
+        "explanation": (
+            " ".join(indicators)
+            if indicators
+            else (
+                "This preliminary check found no configured indicators. "
+                "It does not establish that the URL is safe."
+            )
+        ),
         "indicators": indicators,
     }
+
+
+def _get_category(score: int) -> str:
+    """Map the heuristic score to a descriptive category."""
+
+    if score >= 60:
+        return "high_suspicion"
+
+    if score >= 30:
+        return "moderate_suspicion"
+
+    if score > 0:
+        return "low_suspicion"
+
+    return "no_obvious_indicators"
+
+
+def analyze_url(url: str) -> dict:
+    """
+    Perform a lightweight, explainable URL assessment.
+
+    This function uses static URL characteristics only.
+    It does not visit the URL, execute content, verify reputation,
+    or establish whether a website is malicious.
+    """
+
+    indicators = []
+    score = 0
+
+    # 1. Validate input.
+    if not isinstance(url, str):
+        return _result(
+            0,
+            "invalid_input",
+            "The supplied URL must be text.",
+            ["Provide a URL as a text string."],
+        )
+
+    candidate = url.strip()
+
+    if not candidate:
+        return _result(
+            0,
+            "invalid_input",
+            "No URL was provided.",
+            ["Enter a URL to begin analysis."],
+        )
+
+    if len(candidate) > MAX_URL_LENGTH:
+        return _result(
+            0,
+            "invalid_url",
+            "The URL exceeds the supported length.",
+            [
+                f"The URL exceeds the maximum supported length "
+                f"of {MAX_URL_LENGTH} characters."
+            ],
+        )
+
+    # Reject control characters and whitespace embedded in the URL.
+    if any(ord(char) < 32 or ord(char) == 127 for char in candidate):
+        return _result(
+            0,
+            "invalid_url",
+            "The URL contains invalid control characters.",
+            ["Remove control characters and submit the URL again."],
+        )
+
+    if re.search(r"\s", candidate):
+        return _result(
+            0,
+            "invalid_url",
+            "The URL contains whitespace.",
+            ["Remove spaces and submit a properly formatted URL."],
+        )
+
+    # 2. Normalize a URL without an explicit scheme.
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+
+    try:
+        parsed = urlparse(candidate)
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname
+        port = parsed.port
+    except (ValueError, UnicodeError):
+        return _result(
+            0,
+            "invalid_url",
+            "The URL could not be parsed.",
+            ["Check the URL format, hostname, and port."],
+        )
+
+    if scheme not in ("http", "https"):
+        return _result(
+            0,
+            "invalid_url",
+            "The URL scheme is not supported.",
+            [
+                "Only HTTP and HTTPS URLs are supported by this analyzer."
+            ],
+        )
+
+    if not hostname:
+        return _result(
+            0,
+            "invalid_url",
+            "The URL does not contain a valid hostname.",
+            ["Provide a URL with a hostname, such as example.com."],
+        )
+
+    if parsed.username is not None or parsed.password is not None:
+        indicators.append(
+            "The URL contains embedded user-information credentials, "
+            "which can obscure the destination."
+        )
+        score += 25
+
+    # 3. Examine the hostname.
+    hostname = hostname.rstrip(".").lower()
+
+    if not hostname:
+        return _result(
+            0,
+            "invalid_url",
+            "The URL does not contain a valid hostname.",
+            ["Provide a valid domain name or IP address."],
+        )
+
+    try:
+        ipaddress.ip_address(hostname)
+        is_ip_address = True
+    except ValueError:
+        is_ip_address = False
+
+    if is_ip_address:
+        indicators.append(
+            "The destination uses an IP address instead of a domain name. "
+            "This can occur in legitimate services as well as suspicious URLs."
+        )
+        score += 20
+
+    else:
+        try:
+            ascii_hostname = hostname.encode("idna").decode("ascii")
+        except (UnicodeError, ValueError):
+            return _result(
+                0,
+                "invalid_url",
+                "The hostname could not be interpreted.",
+                [
+                    "Check the domain name and internationalized characters."
+                ],
+            )
+
+        hostname_pattern = (
+            r"(?=.{1,253}$)"
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*"
+            r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+        )
+
+        if not re.fullmatch(hostname_pattern, ascii_hostname):
+            return _result(
+                0,
+                "invalid_url",
+                "The hostname format is invalid.",
+                ["Check the domain labels and try again."],
+            )
+
+        if "xn--" in ascii_hostname:
+            indicators.append(
+                "The hostname contains an internationalized domain label. "
+                "Inspect the displayed domain carefully for lookalike characters."
+            )
+            score += 15
+
+        labels = ascii_hostname.split(".")
+
+        if len(labels) >= 5:
+            indicators.append(
+                "The hostname contains many subdomain labels."
+            )
+            score += 10
+
+        if len(ascii_hostname) > 100:
+            indicators.append("The hostname is unusually long.")
+            score += 10
+
+        # Check for a domain that visually resembles a sensitive brand name.
+        brand_terms = (
+            "paypal",
+            "google",
+            "microsoft",
+            "apple",
+            "amazon",
+            "facebook",
+            "instagram",
+            "whatsapp",
+            "netflix",
+        )
+
+        for brand in brand_terms:
+            if brand in ascii_hostname and not (
+                ascii_hostname == f"{brand}.com"
+                or ascii_hostname.endswith(f".{brand}.com")
+            ):
+                indicators.append(
+                    f"The hostname contains the brand-like term '{brand}'. "
+                    "Verify the registered domain independently."
+                )
+                score += 15
+                break
+
+        # Check exact hostname against known URL-shortening services.
+        if ascii_hostname in SHORTENER_DOMAINS:
+            indicators.append(
+                "The hostname belongs to a known URL-shortening service. "
+                "The final destination is not visible from this URL alone."
+            )
+            score += 10
+
+    # 4. Inspect the URL scheme.
+    if scheme == "http":
+        indicators.append("The URL uses HTTP rather than HTTPS.")
+        score += 10
+
+    # 5. Inspect the path and query without treating every occurrence
+    # as proof of maliciousness.
+    decoded_url = unquote(candidate)
+    lower_url = decoded_url.lower()
+
+    matched_terms = [
+        term for term in SUSPICIOUS_TERMS
+        if term in lower_url
+    ]
+
+    if matched_terms:
+        indicators.append(
+            "Potentially sensitive or urgency-related terms appear in "
+            "the URL: "
+            + ", ".join(matched_terms)
+            + ". These terms can also occur on legitimate websites."
+        )
+        score += min(20, len(matched_terms) * 4)
+
+    if len(candidate) > 150:
+        indicators.append(
+            "The URL is unusually long and may be difficult to inspect."
+        )
+        score += 10
+
+    if re.search(r"%[0-9a-fA-F]{2}", candidate):
+        indicators.append(
+            "The URL contains percent-encoded characters. "
+            "Encoding is common on legitimate websites but can obscure content."
+        )
+        score += 5
+
+    if re.search(r"(?:\?|&)[^=&#]+=[^&#]*@[^&#]*", candidate):
+        indicators.append(
+            "The URL query contains an at-sign in a parameter value. "
+            "Inspect the destination and parameters carefully."
+        )
+        score += 5
+
+    path = parsed.path.lower()
+
+    if any(path.endswith(ext) for ext in SUSPICIOUS_FILE_EXTENSIONS):
+        indicators.append(
+            "The URL path appears to reference a potentially executable "
+            "or script file. Do not download or run it unless its source "
+            "is verified."
+        )
+        score += 15
+
+    if port is not None and port not in (80, 443):
+        indicators.append(
+            f"The URL specifies a non-default port ({port}). "
+            "This may be legitimate, but the service should be verified."
+        )
+        score += 10
+
+    # 6. Produce the final assessment.
+    score = min(score, 100)
+    category = _get_category(score)
+
+    if indicators:
+        summary = (
+            "The URL contains indicators that warrant further review."
+        )
+    else:
+        summary = (
+            "No configured suspicious indicators were detected."
+        )
+
+    return _result(
+        score=score,
+        category=category,
+        summary=summary,
+        indicators=indicators,
+    )

@@ -11,6 +11,7 @@ from app.schemas.evidence_analysis import (
 )
 from app.services.url_analyzer import analyze_url
 
+
 router = APIRouter(
     prefix="/api/analysis",
     tags=["Evidence Analysis"],
@@ -124,6 +125,20 @@ def get_evidence_analyses(
     return (
         db.query(EvidenceAnalysis)
         .filter(EvidenceAnalysis.evidence_id == evidence_id)
+        .order_by(EvidenceAnalysis.id.desc())
+        .all()
+    )
+
+
+@router.get(
+    "/history",
+    response_model=list[EvidenceAnalysisResponse],
+)
+def get_analysis_history(
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(EvidenceAnalysis)
         .order_by(EvidenceAnalysis.id.desc())
         .all()
     )

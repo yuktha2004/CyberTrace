@@ -1,5 +1,7 @@
-from pydantic import BaseModel, ConfigDict
+from datetime import datetime
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
 
 
 class EvidenceCreate(BaseModel):
@@ -21,5 +23,6 @@ class EvidenceResponse(BaseModel):
     file_path: Optional[str] = None
     file_hash: Optional[str] = None
     source: Optional[str] = None
+    submitted_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
