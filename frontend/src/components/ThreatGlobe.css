@@ -1,0 +1,146 @@
+
+/*
+ * CyberTrace 3D Threat Globe
+ *
+ * Full-width, responsive globe display.
+ * City markers and connections remain
+ * illustrative, not verified live attacks.
+ */
+
+.threat-globe-wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 520px;
+  height: auto;
+
+  overflow: hidden;
+
+  border: none;
+  border-radius: 0;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(11, 51, 74, 0.32) 0%,
+      rgba(3, 10, 23, 0.75) 58%,
+      rgba(2, 7, 17, 0.98) 100%
+    );
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  isolation: isolate;
+}
+
+/*
+ * Globe canvas container
+ */
+.threat-globe-wrapper > div:nth-child(2) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/*
+ * Prevent the WebGL canvas from
+ * overflowing its parent.
+ */
+.threat-globe-wrapper canvas {
+  display: block;
+  max-width: 100%;
+}
+
+/*
+ * Demonstration status label
+ */
+.globe-demo-label {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 9px 13px;
+
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+
+  background: rgba(2, 9, 22, 0.78);
+
+  color: #a8c7d9;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+
+  pointer-events: none;
+}
+
+/*
+ * Status indicator
+ */
+.demo-indicator {
+  width: 7px;
+  height: 7px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: #e5b86c;
+
+  box-shadow:
+    0 0 8px rgba(229, 184, 108, 0.8),
+    0 0 15px rgba(229, 184, 108, 0.25);
+}
+
+/*
+ * Large desktop screens
+ */
+@media (min-width: 1400px) {
+  .threat-globe-wrapper {
+    min-height: 620px;
+  }
+}
+
+/*
+ * Tablets
+ */
+@media (max-width: 900px) {
+  .threat-globe-wrapper {
+    min-height: 420px;
+  }
+
+  .globe-demo-label {
+    top: 12px;
+    left: 12px;
+    font-size: 9px;
+    letter-spacing: 0.7px;
+  }
+}
+
+/*
+ * Mobile devices
+ */
+@media (max-width: 600px) {
+  .threat-globe-wrapper {
+    min-height: 340px;
+  }
+
+  .globe-demo-label {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+
+    width: fit-content;
+    max-width: calc(100% - 20px);
+
+    font-size: 8px;
+    letter-spacing: 0.4px;
+
+    padding: 7px 9px;
+  }
+}

@@ -1,4 +1,14 @@
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+)
+
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.database import Base
 
@@ -32,5 +42,23 @@ class EvidenceAnalysis(Base):
 
     analyzed_at = Column(
         DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # ========================================================
+    # MULTI-CHANNEL MESSAGE ANALYSIS
+    # ========================================================
+
+    message_analysis = Column(
+        JSONB(none_as_null=True),
+        nullable=True,
+    )
+
+    # ========================================================
+    # MULTIPLE THREAT INTELLIGENCE MATCHES
+    # ========================================================
+
+    threat_intelligence_matches = Column(
+        JSONB(none_as_null=True),
         nullable=True,
     )

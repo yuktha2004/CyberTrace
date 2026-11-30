@@ -1,7 +1,14 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+import os
 
-DATABASE_URL = "postgresql+psycopg2://postgres:REDACTED@localhost:5432/cybertrace"
+from sqlalchemy import create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+DATABASE_URL = os.getenv("CYBERTRACE_DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError(
+        "CYBERTRACE_DATABASE_URL environment variable is not configured."
+    )
 
 engine = create_engine(
     DATABASE_URL,
@@ -15,7 +22,6 @@ SessionLocal = sessionmaker(
 )
 
 Base = declarative_base()
-
 
 def get_db():
     db = SessionLocal()

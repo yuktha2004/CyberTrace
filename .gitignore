@@ -4,31 +4,54 @@ __pycache__/
 .venv/
 venv/
 .env
-
-# Node / React
+.env.*
+!.env.example
+# Node
 node_modules/
 dist/
 .vite/
-
 # IDE
 .vscode/
 .idea/
-
-# Operating System
+# OS
 .DS_Store
 Thumbs.db
-
 # Logs
 *.log
-
-# Uploaded / temporary evidence
+build-error.txt
+# Evidence
 backend/uploads/
 backend/temp/
-
-# ML datasets and trained models
+# ML
 ml/datasets/raw/
 ml/models/*.pkl
 ml/models/*.joblib
-
 # Database
 *.db
+# Backups
+backups/
+*.bak
+*.zip
+*_backup.*
+*_backup_*.*
+*_before_*.*
+*.before_*
+*_recovery.*
+*_broken_*
+# Credentials
+*.pem
+*.key
+secrets.json
+credentials.json
+# Accidental files
+/backend/(
+/backend/0
+/frontend/(
+/frontend/0
+/frontend/30
+/frontend/\[item.id
+/frontend/char.toUpperCase())
+/frontend/console.log(Cached HTML length
+/frontend/part\[0])
+/frontend/setUrl(event.target.value)}
+/frontend/{
