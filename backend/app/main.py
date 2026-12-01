@@ -19,6 +19,10 @@ APP_ENV = os.getenv(
 ).strip().lower()
 
 
+if APP_ENV not in ("development", "production"):
+    raise RuntimeError("Invalid CYBERTRACE_ENV configuration.")
+
+
 # Local development and PWA preview origins
 LOCAL_ORIGINS = [
     "http://localhost:5173",
@@ -55,6 +59,24 @@ if APP_ENV == "production":
             "and must not contain wildcards."
         )
 
+    from urllib.parse import urlsplit
+
+    for origin in CONFIGURED_ORIGINS:
+        parsed = urlsplit(origin)
+
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise RuntimeError(
+                "Production CORS entries must be HTTPS origins only."
+            )
+
     ALLOWED_ORIGINS = CONFIGURED_ORIGINS
 
 else:
@@ -72,8 +94,20 @@ app = FastAPI(
         "Threat Intelligence Platform"
     ),
     version="0.1.0",
+    docs_url=None if APP_ENV == "production" else "/docs",
+    redoc_url=None if APP_ENV == "production" else "/redoc",
+    openapi_url=None if APP_ENV == "production" else "/openapi.json",
 )
 
+
+# CYBERTRACE PRODUCTION SECURITY V1
+
+from app.core.request_security import RequestSecurityMiddleware
+
+app.add_middleware(
+    RequestSecurityMiddleware,
+    production=APP_ENV == "production",
+)
 
 # Cross-origin access configuration
 app.add_middleware(
@@ -132,90 +166,6 @@ app.include_router(assistant_router)
 
 from app.api.screenshot_ocr import router as screenshot_router
 app.include_router(screenshot_router)
-
-
-# Basic single-process assistant rate limiting.
-
-import time
-import threading
-from collections import deque
-from fastapi import Request
-from fastapi.responses import JSONResponse
-
-_RATE_LOCK = threading.Lock()
-_RATE_BUCKETS = {}
-_RATE_WINDOW = 60
-_RATE_LIMIT = 20
-
-
-@app.middleware("http")
-async def assistant_rate_limit(request: Request, call_next):
-    if (
-        request.method == "POST"
-        and request.url.path.startswith(
-            "/api/assistant/"
-        )
-    ):
-        client = (
-            request.client.host
-            if request.client else "unknown"
-        )
-
-        now = time.monotonic()
-
-        with _RATE_LOCK:
-            expired = [
-                key for key, values
-                in _RATE_BUCKETS.items()
-                if not values
-                or now - values[-1] >= _RATE_WINDOW
-            ]
-
-            for key in expired:
-                _RATE_BUCKETS.pop(key, None)
-
-            if (
-                client not in _RATE_BUCKETS
-                and len(_RATE_BUCKETS) >= 10000
-            ):
-                return JSONResponse(
-                    status_code=503,
-                    content={
-                        "detail": "Service busy. Try again."
-                    }
-                )
-
-            bucket = _RATE_BUCKETS.setdefault(
-                client, deque()
-            )
-
-            while (
-                bucket
-                and now - bucket[0] >= _RATE_WINDOW
-            ):
-                bucket.popleft()
-
-            if len(bucket) >= _RATE_LIMIT:
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "detail": "Too many requests. "
-                        "Please wait one minute."
-                    },
-                    headers={"Retry-After": "60"}
-                )
-
-            bucket.append(now)
-
-    response = await call_next(request)
-
-    if request.url.path.startswith("/api/assistant/"):
-        response.headers["Cache-Control"] = "no-store"
-
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
-
-    return response
 
 
 from app.api.file_analysis import router as file_router

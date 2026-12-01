@@ -19,6 +19,10 @@ from app.models.users import User
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# Random dummy hash for unknown-account login attempts.
+import secrets
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_hex(32))
+
 
 class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
@@ -135,10 +139,20 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     email = normalize_email(data.email)
     user = db.query(User).filter(User.email == email).first()
 
+    candidate_hash = (
+        user.password_hash
+        if user is not None
+        else _DUMMY_PASSWORD_HASH
+    )
+
+    password_valid = verify_password(
+        data.password, candidate_hash
+    )
+
     if (
         user is None
         or not user.is_active
-        or not verify_password(data.password, user.password_hash)
+        or not password_valid
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

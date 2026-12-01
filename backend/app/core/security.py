@@ -49,3 +49,32 @@ def decode_access_token(token: str) -> dict:
         algorithms=[JWT_ALGORITHM],
         options={"require": ["sub", "iat", "exp"]},
     )
+
+# CYBERTRACE PRODUCTION SECURITY V1
+
+if os.getenv(
+    "CYBERTRACE_ENV", "development"
+).strip().lower() == "production":
+
+    if (
+        not JWT_SECRET_KEY
+        or len(JWT_SECRET_KEY.encode("utf-8")) < 32
+        or len(set(JWT_SECRET_KEY)) < 12
+    ):
+        raise RuntimeError(
+            "Production requires a strong "
+            "CYBERTRACE_JWT_SECRET of at least 32 bytes."
+        )
+
+
+_previous_verify_password = verify_password
+
+def verify_password(password: str, hashed_password: str) -> bool:
+
+    try:
+        return _previous_verify_password(
+            password, hashed_password
+        )
+    except Exception:
+        # Invalid stored hashes must not expose internals.
+        return False
