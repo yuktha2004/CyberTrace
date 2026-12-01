@@ -1,3 +1,4 @@
+import AIAssistant from "./AIAssistant";
 import { useState, useEffect, useCallback } from "react";
 
 import {
@@ -1031,10 +1032,12 @@ export default function App() {
       to: "/intelligence",
       icon: Globe,
       label: "Threat Intelligence"
-    }
+    },
+    { to: "/assistant", icon: ShieldCheck, label: "AI Assistant" }
   ];
 
   const pageTitles = {
+    "/assistant": "CyberTrace Assist",
     "/dashboard": "Overview",
     "/scanner": "Threat Scanner",
     "/history": "Scan History",
@@ -1158,6 +1161,7 @@ export default function App() {
         </header>
 
         <Routes>
+          <Route path="/assistant" element={<AIAssistant token={token} currentUser={currentUser} onLogout={handleLogout} apiUrl={API_URL} />} />
           <Route
             path="/"
             element={
