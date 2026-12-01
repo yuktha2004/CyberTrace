@@ -1,8 +1,8 @@
-import FileScanner from "./FileScanner";
+
 import { FileSearch } from "lucide-react";
-import ScreenshotScanner from "./ScreenshotScanner";
-import AIAssistant from "./AIAssistant";
-import { useState, useEffect, useCallback } from "react";
+
+
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 
 import {
   Routes,
@@ -39,15 +39,49 @@ import {
 import "./Atmosphere.css";
 import "./App.css";
 
-import Auth from "./auth/Auth";
-import CorrelationDashboard from "./components/CorrelationDashboard";
-import ThreatGlobe from "./components/ThreatGlobe";
-import ThreatIntelligenceExplorer from "./components/ThreatIntelligenceExplorer";
+
+
+
+
 import ScanResultDetails from "./components/ScanResultDetails";
-import MessageScanner from "./components/MessageScanner";
-import Dashboard from "./pages/Dashboard";
+
+
 
 import { API_URL } from "./config/api";
+
+const FileScanner = lazy(() => import("./FileScanner"));
+const ScreenshotScanner = lazy(() => import("./ScreenshotScanner"));
+const AIAssistant = lazy(() => import("./AIAssistant"));
+const Auth = lazy(() => import("./auth/Auth"));
+const CorrelationDashboard = lazy(() => import("./components/CorrelationDashboard"));
+const ThreatGlobe = lazy(() => import("./components/ThreatGlobe"));
+const ThreatIntelligenceExplorer = lazy(() => import("./components/ThreatIntelligenceExplorer"));
+const MessageScanner = lazy(() => import("./components/MessageScanner"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+
+// CYBERTRACE PERFORMANCE V1
+
+function WorkspaceLoading() {
+  return (
+    <div
+      className="ct-workspace-loading"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div className="ct-loading-symbol">
+        <LoaderCircle size={28} className="spin" />
+      </div>
+
+      <strong>Loading workspace</strong>
+
+      <span>
+        Preparing your CyberTrace security tools...
+      </span>
+    </div>
+  );
+}
+
 
 const SCANNER_CHANNELS = [
   {
@@ -154,7 +188,7 @@ function ScannerSelector({
         style={{
           display: "grid",
           gridTemplateColumns:
-            "repeat(auto-fit, minmax(175px, 1fr))",
+            "repeat(auto-fit, minmax(min(175px, 100%), 1fr))",
           gap: "12px"
         }}
       >
@@ -268,8 +302,20 @@ function GlobalThreatMonitor({ token }) {
     if (!token) return undefined;
 
     let active = true;
+    let refreshing = false;
+    const controller = new AbortController();
 
     async function refresh() {
+      if (
+        !active ||
+        refreshing ||
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+
+      refreshing = true;
+
       try {
         const response = await fetch(
           `${API_URL}/api/intelligence/overview`,
@@ -277,7 +323,8 @@ function GlobalThreatMonitor({ token }) {
             headers: {
               Authorization: `Bearer ${token}`
             },
-            cache: "no-store"
+            cache: "no-store",
+            signal: controller.signal
           }
         );
 
@@ -295,6 +342,10 @@ function GlobalThreatMonitor({ token }) {
         setFeedState("connected");
         setLastUpdated(new Date());
       } catch (error) {
+        if (error.name === "AbortError" || !active) {
+          return;
+        }
+
         console.error(
           "CyberTrace intelligence request failed:",
           error
@@ -303,6 +354,8 @@ function GlobalThreatMonitor({ token }) {
         if (active) {
           setFeedState("unavailable");
         }
+      } finally {
+        refreshing = false;
       }
     }
 
@@ -310,9 +363,26 @@ function GlobalThreatMonitor({ token }) {
 
     const timer = window.setInterval(refresh, 60000);
 
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    }
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibility
+    );
+
     return () => {
       active = false;
+      controller.abort();
       window.clearInterval(timer);
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibility
+      );
     };
   }, [token]);
 
@@ -358,7 +428,9 @@ function GlobalThreatMonitor({ token }) {
 
       <div className="monitor-content">
         <div className="monitor-map">
-          <ThreatGlobe />
+          <Suspense fallback={<WorkspaceLoading />}>
+            <ThreatGlobe />
+          </Suspense>
         </div>
 
         <div className="monitor-side">
@@ -979,7 +1051,11 @@ export default function App() {
   }
 
   if (!token || !currentUser) {
-    return <Auth onLogin={handleLogin} />;
+    return (
+      <Suspense fallback={<WorkspaceLoading />}>
+        <Auth onLogin={handleLogin} />
+      </Suspense>
+    );
   }
 
   /*
@@ -1170,6 +1246,7 @@ export default function App() {
           </div>
         </header>
 
+        <Suspense fallback={<WorkspaceLoading />}>
         <Routes>
           <Route path="/assistant" element={<><ScreenshotScanner token={token} apiUrl={API_URL} /><AIAssistant token={token} currentUser={currentUser} onLogout={handleLogout} apiUrl={API_URL} /></>} />
           <Route
@@ -1673,6 +1750,7 @@ export default function App() {
             }
           />
         </Routes>
+        </Suspense>
 
         <footer className="page-footer">
           <span>

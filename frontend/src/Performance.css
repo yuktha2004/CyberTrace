@@ -1,0 +1,186 @@
+/* CYBERTRACE PERFORMANCE V1 */
+
+.ct-workspace-loading,
+.ct-error-boundary {
+  min-height: 260px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 20px;
+  text-align: center;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.75);
+}
+
+.ct-workspace-loading span,
+.ct-error-boundary p,
+.ct-error-boundary small {
+  color: #94a3b8;
+  line-height: 1.7;
+  max-width: 480px;
+}
+
+.ct-loading-symbol {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  color: #22d3ee;
+  background: rgba(34, 211, 238, 0.09);
+}
+
+.ct-error-symbol {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.ct-error-boundary button {
+  padding: 12px 20px;
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.1);
+  color: #67e8f9;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ct-error-boundary button:hover {
+  background: rgba(34, 211, 238, 0.2);
+}
+
+.app-shell .main-content,
+.app-shell .scanner-card,
+.app-shell .results-section,
+.app-shell .history-section,
+.app-shell .monitor-content,
+.app-shell .monitor-side,
+.app-shell .monitor-map {
+  min-width: 0;
+}
+
+.app-shell button:focus-visible,
+.app-shell a:focus-visible,
+.app-shell input:focus-visible,
+.app-shell textarea:focus-visible,
+.app-shell select:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100dvh;
+  }
+
+  .app-shell .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .app-shell .navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .app-shell .nav-item {
+    min-width: 0;
+    white-space: normal;
+    font-size: 12px;
+  }
+
+  .app-shell .sidebar-bottom {
+    display: none;
+  }
+
+  .app-shell .main-content {
+    width: 100%;
+    margin-left: 0;
+    padding: 14px;
+    box-sizing: border-box;
+  }
+
+  .app-shell .topbar,
+  .app-shell .topbar-right,
+  .app-shell .signed-in-user,
+  .app-shell .page-heading,
+  .app-shell .history-heading,
+  .app-shell .results-heading,
+  .app-shell .monitor-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .app-shell .topbar {
+    position: static;
+    height: auto;
+  }
+
+  .app-shell .signed-in-name {
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .url-input-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .app-shell .url-input-row input {
+    flex: 1 1 70%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-shell .url-input-row .scan-button {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .app-shell .results-grid,
+  .app-shell .monitor-content,
+  .app-shell .monitor-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .history-row {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .page-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *,
+  .ct-workspace-loading *,
+  .ct-error-boundary * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
