@@ -216,3 +216,7 @@ async def assistant_rate_limit(request: Request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
 
     return response
+
+
+from app.api.file_analysis import router as file_router
+app.include_router(file_router)

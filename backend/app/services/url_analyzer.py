@@ -379,3 +379,159 @@ def analyze_url(url: str) -> dict:
         summary=summary,
         indicators=indicators,
     )
+# ============================================================
+# CYBERTRACE ADVANCED URL ENGINE V2
+# ============================================================
+
+ENGINE_VERSION = "2.0"
+
+PROTECTED_DOMAINS = {
+    "paypal": ("paypal.com",),
+    "google": ("google.com",),
+    "microsoft": ("microsoft.com", "live.com"),
+    "amazon": ("amazon.com", "amazon.in"),
+    "apple": ("apple.com",),
+    "sbi": ("sbi.co.in", "bank.sbi"),
+    "hdfc": ("hdfcbank.com",),
+    "icici": ("icicibank.com",),
+    "paytm": ("paytm.com",),
+    "phonepe": ("phonepe.com",),
+}
+
+_original_analyze_url = analyze_url
+
+
+def analyze_url(url: str) -> dict:
+
+    result = _original_analyze_url(url)
+
+    if result["threat_category"] in (
+        "invalid_input",
+        "invalid_url",
+    ):
+        return result
+
+    candidate = url.strip()
+
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+
+    parsed = urlparse(candidate)
+
+    hostname = (
+        parsed.hostname or ""
+    ).lower().rstrip(".")
+
+    decoded_path = unquote(
+        parsed.path
+    ).lower()
+
+    extra = []
+
+    for brand, domains in PROTECTED_DOMAINS.items():
+
+        legitimate_reference = any(
+            hostname == domain
+            or hostname.endswith("." + domain)
+            for domain in domains
+        )
+
+        if legitimate_reference:
+            continue
+
+        if re.search(
+            r"(?:^|[.-])"
+            + re.escape(brand)
+            + r"(?:$|[.-])",
+            hostname,
+        ):
+
+            # Avoid duplicating the original brand rule.
+
+            if not any(
+                "brand-like term" in item
+                for item in result["indicators"]
+            ):
+
+                extra.append((
+                    25,
+                    "Brand-like domain does not match "
+                    "configured official domain references."
+                ))
+
+            break
+
+    if re.search(
+        r"\.(?:pdf|jpg|jpeg|png|docx|xlsx|txt)"
+        r"\.(?:exe|scr|bat|cmd|apk|js|vbs|lnk|msi)$",
+        decoded_path,
+    ):
+
+        extra.append((
+            30,
+            "Double-extension filename may disguise "
+            "an executable or script as a document."
+        ))
+
+    elif decoded_path.endswith((
+        ".exe", ".scr", ".apk", ".bat",
+        ".cmd", ".js", ".vbs", ".lnk", ".msi",
+    )) and not any(
+        "potentially executable" in item
+        for item in result["indicators"]
+    ):
+
+        extra.append((
+            15,
+            "Decoded URL path references a potentially "
+            "executable or script file."
+        ))
+
+    if re.search(
+        r"%(?:25)(?:2f|5c|40|2e)",
+        candidate,
+        re.IGNORECASE,
+    ):
+
+        extra.append((
+            10,
+            "Nested percent encoding may obscure "
+            "URL characters."
+        ))
+
+    if "\\" in candidate:
+
+        extra.append((
+            20,
+            "Backslash characters may cause inconsistent "
+            "URL interpretation between applications."
+        ))
+
+    if extra:
+
+        result["risk_score"] = min(
+            100,
+            result["risk_score"]
+            + sum(weight for weight, _ in extra),
+        )
+
+        result["threat_category"] = _get_category(
+            result["risk_score"]
+        )
+
+        result["indicators"].extend(
+            explanation for _, explanation in extra
+        )
+
+        result["summary"] = (
+            "The URL contains indicators "
+            "that warrant further review."
+        )
+
+        result["explanation"] = " ".join(
+            result["indicators"]
+        )
+
+    result["engine_version"] = ENGINE_VERSION
+
+    return result

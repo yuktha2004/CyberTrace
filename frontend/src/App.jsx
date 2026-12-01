@@ -1,3 +1,5 @@
+import FileScanner from "./FileScanner";
+import { FileSearch } from "lucide-react";
 import ScreenshotScanner from "./ScreenshotScanner";
 import AIAssistant from "./AIAssistant";
 import { useState, useEffect, useCallback } from "react";
@@ -48,6 +50,13 @@ import Dashboard from "./pages/Dashboard";
 import { API_URL } from "./config/api";
 
 const SCANNER_CHANNELS = [
+  {
+    id: "file",
+    name: "File Scanner",
+    description: "Inspect suspicious files and attachments",
+    icon: FileSearch,
+    color: "#22d3ee"
+  },
   {
     id: "url",
     name: "URL Scanner",
@@ -1200,7 +1209,15 @@ export default function App() {
                   disabled={scannerBusy}
                 />
 
-                {scannerType === "url" ? (
+                {scannerType === "file" ? (
+                  <FileScanner
+                    token={token}
+                    apiUrl={API_URL}
+                    onLogout={handleLogout}
+                    onLoadingChange={handleMessageLoadingChange}
+                    externalLoading={scannerBusy}
+                  />
+                ) : scannerType === "url" ? (
                   <>
                     <section
                       className="page-heading"

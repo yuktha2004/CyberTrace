@@ -933,3 +933,251 @@ def analyze_message(
         "attachment_references": attachment_references,
         "analysis_limited": analysis_limited,
     }
+# ============================================================
+# CYBERTRACE ADVANCED MESSAGE ENGINE V2
+# ============================================================
+
+import unicodedata
+
+ENGINE_VERSION = "2.0"
+
+ADDITIONAL_PATTERNS = {
+    "urgency": (
+        r"तुरंत",
+        r"अभी जवाब",
+        r"अंतिम चेतावनी",
+        r"ತಕ್ಷಣ",
+        r"ಕೊನೆಯ ಎಚ್ಚರಿಕೆ",
+    ),
+
+    "credential_request": (
+        r"\botp\b.{0,25}\b(?:send|share|provide|reply)\b",
+        r"\b(?:send|share|provide|enter)\b.{0,20}\botp\b",
+        r"(?:otp|ओटीपी|पिन|पासवर्ड).{0,30}(?:बताएं|भेजें|साझा करें|बताओ)",
+        r"(?:otp|ಒಟಿಪಿ|ಪಿನ್|ಪಾಸ್‌ವರ್ಡ್).{0,30}(?:ಹೇಳಿ|ಕಳುಹಿಸಿ|ಹಂಚಿಕೊಳ್ಳಿ)",
+    ),
+
+    "account_threat": (
+        r"डिजिटल अरेस्ट",
+        r"गिरफ्तारी की धमकी",
+        r"खाता बंद हो जाएगा",
+        r"ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್",
+        r"ಖಾತೆ ಸ್ಥಗಿತ",
+        r"ಬಂಧನದ ಬೆದರಿಕೆ",
+    ),
+
+    "banking_kyc": (
+        r"केवाईसी अपडेट",
+        r"बैंक खाता सत्यापित",
+        r"kyc.{0,20}अपडेट",
+        r"kyc.{0,20}ನವೀಕರಿಸಿ",
+        r"ಬ್ಯಾಂಕ್ ಖಾತೆ ಪರಿಶೀಲಿಸಿ",
+    ),
+
+    "job_scam": (
+        r"संदिग्ध नौकरी",
+        r"नौकरी.{0,50}(?:पैसे|रुपये|शुल्क|जमा)",
+        r"बिना इंटरव्यू नौकरी",
+        r"ಅನುಮಾನಾಸ್ಪದ ಉದ್ಯೋಗ",
+        r"ಉದ್ಯೋಗ.{0,50}(?:ಹಣ|ಶುಲ್ಕ|ಪಾವತಿ)",
+    ),
+
+    "investment_scam": (
+        r"गारंटीड रिटर्न",
+        r"पैसे दोगुने",
+        r"बिना जोखिम मुनाफा",
+        r"ಖಚಿತ ಲಾಭ",
+        r"ಹಣ ದ್ವಿಗುಣ",
+        r"ಅಪಾಯವಿಲ್ಲದ ಹೂಡಿಕೆ",
+    ),
+
+    "payment_request": (
+        r"पैसे जमा करें",
+        r"पैसे भेजें",
+        r"अग्रिम भुगतान",
+        r"upi.{0,30}धोखाधड़ी",
+        r"ಹಣ ಕಳುಹಿಸಿ",
+        r"ಮುಂಗಡ ಪಾವತಿ",
+        r"upi.{0,30}ವಂಚನೆ",
+    ),
+
+    "reward_scam": (
+        r"लॉटरी जीती",
+        r"इनाम पाने",
+        r"ಬಹುಮಾನ ಗೆದ್ದ",
+        r"ಲಾಟರಿ ಗೆದ್ದ",
+    ),
+
+    "remote_access": (
+        r"संदिग्ध ऐप इंस्टॉल",
+        r"स्क्रीन शेयर करें",
+        r"अनजान ऐप डाउनलोड",
+        r"ಅನುಮಾನಾಸ್ಪದ ಅಪ್ಲಿಕೇಶನ್",
+        r"ಸ್ಕ್ರೀನ್ ಹಂಚಿಕೊಳ್ಳಿ",
+    ),
+}
+
+# Extend existing categories without duplicating their weights.
+
+MESSAGE_RULES = tuple(
+    {
+        **rule,
+        "patterns": (
+            rule["patterns"]
+            + ADDITIONAL_PATTERNS.get(
+                rule["category"], ()
+            )
+        )
+    }
+    for rule in MESSAGE_RULES
+)
+
+MESSAGE_RULES += (
+    {
+        "category": "phishing",
+        "label": "Possible phishing or fake verification",
+        "weight": 20,
+        "patterns": (
+            r"\bverify.{0,30}(?:click|link)\b",
+            r"\bclick.{0,30}(?:verify|login|password)\b",
+            r"\bphishing message\b",
+            r"फिशिंग संदेश",
+            r"फर्जी लिंक",
+            r"ಫಿಶಿಂಗ್ ಸಂದೇಶ",
+            r"ನಕಲಿ ಲಿಂಕ್",
+        ),
+    },
+)
+
+ATTACHMENT_PATTERN = re.compile(
+    r"\b[\w.-]+\."
+    r"(?:exe|scr|bat|cmd|msi|apk|js|vbs|"
+    r"ps1|lnk|hta|jar|com|wsf|vbe|"
+    r"docm|xlsm|pptm|iso|img)"
+    r"\b",
+    re.IGNORECASE,
+)
+
+_original_normalize = normalize_message
+
+
+def normalize_message(text: str) -> str:
+
+    normalized = unicodedata.normalize(
+        "NFKC", text
+    )
+
+    # Remove selected invisible formatting characters.
+    # Keep the original submitted evidence unchanged.
+
+    normalized = re.sub(
+        r"[\u200b\u2060\ufeff\u202a-\u202e]",
+        "",
+        normalized,
+    )
+
+    return _original_normalize(normalized)
+
+
+_original_analyze_message = analyze_message
+
+
+def analyze_message(
+    content: str,
+    channel: str = "email",
+    sender: str = "",
+    subject: str = "",
+) -> dict:
+
+    result = _original_analyze_message(
+        content, channel, sender, subject
+    )
+
+    if result.get("threat_category") == "invalid_input":
+        return result
+
+    categories = set(
+        result.get("detected_categories", [])
+    )
+
+    bonuses = []
+
+    if "credential_request" in categories:
+
+        if categories & {
+            "urgency",
+            "account_threat",
+            "banking_kyc",
+            "phishing",
+            "suspicious_url",
+        }:
+
+            bonuses.append((
+                20,
+                "Credential request combined with "
+                "pressure or suspicious verification."
+            ))
+
+    if {
+        "job_scam",
+        "payment_request"
+    }.issubset(categories):
+
+        bonuses.append((
+            15,
+            "Recruitment offer combined with "
+            "a suspicious payment request."
+        ))
+
+    if {
+        "remote_access",
+        "credential_request"
+    }.issubset(categories):
+
+        bonuses.append((
+            20,
+            "Remote access combined with a request "
+            "for sensitive credentials."
+        ))
+
+    if bonuses:
+
+        bonus = sum(
+            weight for weight, _ in bonuses
+        )
+
+        result["message_risk_score"] = min(
+            100,
+            result["message_risk_score"] + bonus,
+        )
+
+        result["risk_score"] = min(
+            100,
+            result["message_risk_score"]
+            + result["url_risk_score"]
+            + result["sender_risk_score"],
+        )
+
+        result["threat_category"] = get_risk_category(
+            result["risk_score"]
+        )
+
+        for _, explanation in bonuses:
+            result["indicators"].append(explanation)
+
+        result["summary"] = (
+            "Combined social-engineering indicators "
+            "detected. Verify the message independently."
+        )
+
+        result["explanation"] += (
+            " Advanced combined-rule assessment: "
+            + " ".join(
+                explanation for _, explanation in bonuses
+            )
+            + f" Final score: {result['risk_score']}/100."
+        )
+
+    result["engine_version"] = ENGINE_VERSION
+
+    return result
