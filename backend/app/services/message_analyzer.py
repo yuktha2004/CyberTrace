@@ -1181,3 +1181,225 @@ def analyze_message(
     result["engine_version"] = ENGINE_VERSION
 
     return result
+
+# CYBERTRACE FINAL REFINEMENT V3
+
+ENGINE_VERSION = "3.0"
+
+REGIONAL_PATTERNS = {
+    "urgency": (
+        r"जल्दी करें",
+        r"अभी भुगतान",
+        r"तಕ್ಷಣವೇ",
+        r"ಈಗಲೇ",
+    ),
+    "credential_request": (
+        r"(?:बताएं|भेजें|साझा करें).{0,20}(?:otp|ओटीपी|पिन)",
+        r"(?:ಹೇಳಿ|ಕಳುಹಿಸಿ).{0,20}(?:otp|ಒಟಿಪಿ|ಪಿನ್)",
+        r"(?:otp|ओटीपी).{0,20}(?:दीजिए|देना होगा)",
+        r"(?:otp|ಒಟಿಪಿ).{0,20}(?:ನೀಡಿ|ಕೊಡಿ)",
+    ),
+    "payment_request": (
+        r"(?:पैसे|रुपये|राशि).{0,20}(?:भेजो|भेजें|जमा करें)",
+        r"(?:ಹಣ|ರೂಪಾಯಿ).{0,20}(?:ಪಾವತಿಸಿ|ಕಳುಹಿಸಿ)",
+        r"(?:upi|ಯುಪಿಐ).{0,30}(?:ಪಾವತಿಸಿ|ಕಳುಹಿಸಿ)",
+    ),
+    "impersonation": (
+        r"पुलिस अधिकारी",
+        r"सीबीआई अधिकारी",
+        r"कस्टम अधिकारी",
+        r"ಪೊಲೀಸ್ ಅಧಿಕಾರಿ",
+        r"ಸಿಬಿಐ ಅಧಿಕಾರಿ",
+    ),
+    "account_threat": (
+        r"गिरफ्तार कर",
+        r"खाता ब्लॉक",
+        r"ಬಂಧಿಸಲಾಗುತ್ತದೆ",
+        r"ಖಾತೆ.{0,20}ಮುಚ್ಚಲಾಗುತ್ತದೆ",
+    ),
+    "job_scam": (
+        r"नौकरी.{0,40}(?:फीस|शुल्क)",
+        r"ಉದ್ಯೋಗ.{0,40}(?:ಶುಲ್ಕ|ಪಾವತಿಸಿ)",
+    ),
+    "phishing": (
+        r"लिंक.{0,30}(?:क्लिक|सत्यापित)",
+        r"ಲಿಂಕ್.{0,30}(?:ಕ್ಲಿಕ್|ಪರಿಶೀಲಿಸಿ)",
+    ),
+}
+
+MESSAGE_RULES = tuple(
+    {
+        **rule,
+        "patterns": rule["patterns"]
+        + REGIONAL_PATTERNS.get(rule["category"], ())
+    }
+    for rule in MESSAGE_RULES
+)
+
+_v2_normalize_message = normalize_message
+
+def normalize_message(text: str) -> str:
+    text = _v2_normalize_message(text)
+
+    # Suppress narrow, explicit safety-warning phrases.
+    # Other suspicious content remains available for analysis.
+    text = re.sub(
+        r"\b(?:never|do not|don't|must not)\s+"
+        r"(?:share|send|provide|reveal|tell|enter)\s+"
+        r"(?:(?:anyone|us)\s+)?"
+        r"(?:your\s+|the\s+)?"
+        r"(?:otp|password|pin|cvv|upi pin)\b",
+        " [credential safety warning] ",
+        text,
+    )
+
+    text = re.sub(
+        r"(?:otp|ओटीपी|पिन)\s+"
+        r"(?:किसी को\s+)?(?:मत बताएं|मत भेजें|साझा न करें)",
+        " [credential safety warning] ",
+        text,
+    )
+
+    text = re.sub(
+        r"(?:otp|ಒಟಿಪಿ|ಪಿನ್)\s+"
+        r"(?:ಯಾರಿಗೂ\s+)?(?:ಹೇಳಬೇಡಿ|ಕಳುಹಿಸಬೇಡಿ|ಹಂಚಿಕೊಳ್ಳಬೇಡಿ)",
+        " [credential safety warning] ",
+        text,
+    )
+
+    return text
+
+
+# Avoid interpreting common website domains as .com executables.
+ATTACHMENT_PATTERN = re.compile(
+    r"\b[\w.-]+\."
+    r"(?:exe|scr|bat|cmd|msi|apk|js|vbs|"
+    r"ps1|lnk|hta|jar|wsf|vbe|"
+    r"docm|xlsm|pptm|iso|img)\b",
+    re.IGNORECASE,
+)
+
+_v2_analyze_message = analyze_message
+
+def analyze_message(
+    content: str,
+    channel: str = "email",
+    sender: str = "",
+    subject: str = "",
+) -> dict:
+
+    result = _v2_analyze_message(
+        content, channel, sender, subject
+    )
+
+    if result.get("threat_category") == "invalid_input":
+        return result
+
+    categories = set(result["detected_categories"])
+    extra = []
+
+    if {"account_threat", "payment_request"} <= categories:
+        extra.append((
+            20,
+            "Threatening language combined with a payment request."
+        ))
+
+    if {"reward_scam", "payment_request"} <= categories:
+        extra.append((
+            15,
+            "Unexpected reward combined with an advance payment."
+        ))
+
+    if {"impersonation", "account_threat"} <= categories:
+        extra.append((
+            15,
+            "Authority impersonation combined with threatening language."
+        ))
+
+    for weight, explanation in extra:
+        result["message_risk_score"] = min(
+            100, result["message_risk_score"] + weight
+        )
+        result["indicators"].append(explanation)
+
+    # Show combined-rule bonuses in the structured breakdown.
+    existing_bonuses = {
+        "Credential request combined with pressure or suspicious verification.": 20,
+        "Recruitment offer combined with a suspicious payment request.": 15,
+        "Remote access combined with a request for sensitive credentials.": 20,
+    }
+
+    bonuses = [
+        (weight, text)
+        for text, weight in existing_bonuses.items()
+        if text in result["indicators"]
+    ] + extra
+
+    for index, (weight, text) in enumerate(bonuses):
+        result["matched_rules"].append({
+            "category": "combined_rule_" + str(index + 1),
+            "label": "Combined social-engineering indicators",
+            "weight": weight,
+            "matched_terms": [text],
+        })
+
+    if result["attachment_references"]:
+        result["matched_rules"].append({
+            "category": "suspicious_attachment",
+            "label": "Suspicious attachment reference",
+            "weight": 20,
+            "matched_terms": [],
+        })
+
+    result["risk_score"] = min(
+        100,
+        result["message_risk_score"]
+        + result["url_risk_score"]
+        + result["sender_risk_score"]
+    )
+
+    score = result["risk_score"]
+    result["threat_category"] = get_risk_category(score)
+
+    if score >= 60:
+        result["summary"] = (
+            "Strong suspicious indicators detected. "
+            "Verify the message independently."
+        )
+    elif score >= 30:
+        result["summary"] = (
+            "Suspicious indicators warrant further investigation."
+        )
+    elif score > 0:
+        result["summary"] = (
+            "Some potentially suspicious characteristics detected."
+        )
+    else:
+        result["summary"] = (
+            "No configured suspicious indicators were detected."
+        )
+
+    parts = list(dict.fromkeys(result["indicators"]))
+
+    parts.append(
+        f"Message risk score: {result['message_risk_score']}/100. "
+        f"Highest URL risk score: {result['url_risk_score']}/100. "
+        f"Sender risk score: {result['sender_risk_score']}/100. "
+        f"Combined heuristic score: {score}/100."
+    )
+
+    if result.get("analysis_limited"):
+        parts.append("Some URL candidates could not be fully analyzed.")
+
+    parts.append(
+        "Rule weights are capped at 100. "
+        "This is a static heuristic assessment, not a probability of fraud. "
+        "No links were visited, attachments opened, "
+        "or sender identities authenticated. "
+        "A low score does not establish safety."
+    )
+
+    result["explanation"] = " ".join(parts)
+    result["engine_version"] = ENGINE_VERSION
+
+    return result

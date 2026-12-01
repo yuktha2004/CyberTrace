@@ -482,3 +482,36 @@ def create_email_draft(data: ComplaintRequest):
             "before sending this complaint."
         )
     }
+
+# CYBERTRACE FINAL REFINEMENT V3
+
+_previous_assess_urgency = assess_urgency
+
+def assess_urgency(message: str):
+
+    if _previous_assess_urgency(message) == "urgent":
+        return "urgent"
+
+    text = message.casefold()
+
+    patterns = (
+        r"ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್",
+        r"डिजिटल अरेस्ट",
+        r"ಬಂಧನದ ಬೆದರಿಕೆ",
+        r"गिरफ्तारी की धमकी",
+        r"ಹಣ ಕಳೆದುಕೊಂಡ",
+        r"ಹಣ ಕಡಿತವಾಗಿದೆ",
+        r"ಅನಧಿಕೃತ ವಹಿವಾಟು",
+        r"पैसे कटे",
+        r"पैसे खो दिए",
+        r"अनधिकृत लेनदेन",
+        r"ಖಾತೆ ಹ್ಯಾಕ್",
+        r"खाता हैक",
+        r"files.{0,20}encrypted",
+        r"money.{0,20}(?:was )?stolen",
+    )
+
+    if any(re.search(pattern, text) for pattern in patterns):
+        return "urgent"
+
+    return "assessment_required"

@@ -535,3 +535,79 @@ def analyze_url(url: str) -> dict:
     result["engine_version"] = ENGINE_VERSION
 
     return result
+
+# CYBERTRACE FINAL REFINEMENT V3
+
+ENGINE_VERSION = "3.0"
+
+PROTECTED_DOMAINS.update({
+    "facebook": ("facebook.com",),
+    "instagram": ("instagram.com",),
+    "whatsapp": ("whatsapp.com",),
+    "netflix": ("netflix.com",),
+})
+
+_v2_analyze_url = analyze_url
+
+def analyze_url(url: str) -> dict:
+
+    result = _v2_analyze_url(url)
+
+    if result["threat_category"] in (
+        "invalid_input", "invalid_url"
+    ):
+        return result
+
+    candidate = url.strip()
+
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+
+    hostname = (
+        urlparse(candidate).hostname or ""
+    ).lower().rstrip(".")
+
+    indicators = result["indicators"]
+    score = result["risk_score"]
+
+    # Correct the older .com-only brand rule.
+    # Do not remove unrelated URL warnings.
+    for item in list(indicators):
+        match = re.search(
+            r"brand-like term '([^']+)'",
+            item
+        )
+
+        if not match:
+            continue
+
+        brand = match.group(1)
+        domains = PROTECTED_DOMAINS.get(brand, ())
+
+        if any(
+            hostname == domain
+            or hostname.endswith("." + domain)
+            for domain in domains
+        ):
+            indicators.remove(item)
+            score = max(0, score - 15)
+
+    result["risk_score"] = score
+    result["threat_category"] = _get_category(score)
+
+    result["summary"] = (
+        "The URL contains indicators that warrant further review."
+        if indicators else
+        "No configured suspicious indicators were detected."
+    )
+
+    result["explanation"] = (
+        " ".join(indicators)
+        + f" Heuristic risk score: {score}/100. "
+        + "Configured domain references do not verify website safety. "
+        + "No website was visited."
+    ).strip()
+
+    result["engine_version"] = ENGINE_VERSION
+
+    return result

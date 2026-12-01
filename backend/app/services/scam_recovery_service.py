@@ -239,3 +239,68 @@ def get_recovery_guidance(message: str):
             "complaints automatically."
         )
     }
+
+# CYBERTRACE FINAL REFINEMENT V3
+
+STRONG_INDICATORS["financial_fraud"].extend([
+    "upi ವಂಚನೆ",
+    "upi धोखाधड़ी",
+    "ಹಣ ಕಳೆದುಕೊಂಡೆ",
+    "पैसे कट गए",
+    "पैसे चोरी",
+    "unauthorised transaction",
+    "unauthorized payment",
+])
+
+STRONG_INDICATORS["job_scam"].extend([
+    "ಅನುಮಾನಾಸ್ಪದ ಉದ್ಯೋಗ",
+    "ಉದ್ಯೋಗದ ಕೊಡುಗೆ",
+    "संदिग्ध नौकरी",
+    "suspicious job offer",
+    "fake recruitment",
+])
+
+STRONG_INDICATORS["malware"].extend([
+    "ಅನುಮಾನಾಸ್ಪದ ಅಪ್ಲಿಕೇಶನ್",
+    "ಸಂದೇಹಾಸ್ಪದ ಆಪ್",
+    "संदिग्ध ऐप",
+    "installed a suspicious application",
+    "installed a suspicious app",
+])
+
+STRONG_INDICATORS["phishing"].extend([
+    "ಫಿಶಿಂಗ್ ಸಂದೇಶ",
+    "ನಕಲಿ ಲಿಂಕ್",
+    "फिशिंग संदेश",
+    "फर्जी लिंक",
+])
+
+STRONG_INDICATORS["digital_arrest"].extend([
+    "ಬಂಧನದ ಬೆದರಿಕೆ",
+    "गिरफ्तारी की धमकी",
+])
+
+STRONG_INDICATORS["investment_fraud"].extend([
+    "ಖಚಿತ ಲಾಭ",
+    "ಹಣ ದ್ವಿಗುಣ",
+    "गारंटीड रिटर्न",
+    "पैसे दोगुने",
+])
+
+STRONG_INDICATORS["identity_theft"].extend([
+    "ಗುರುತಿನ ಕಳವು",
+    "पहचान की चोरी",
+])
+
+STRONG_INDICATORS["shopping_fraud"].extend([
+    "ನಕಲಿ ಮಾರಾಟಗಾರ",
+    "ನಕಲಿ ಆರ್ಡರ್",
+    "फर्जी विक्रेता",
+    "ऑनलाइन खरीदारी धोखाधड़ी",
+])
+
+# Remove repeated phrases so they cannot inflate scores.
+for category in STRONG_INDICATORS:
+    STRONG_INDICATORS[category] = list(
+        dict.fromkeys(STRONG_INDICATORS[category])
+    )
