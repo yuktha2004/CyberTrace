@@ -126,3 +126,6 @@ if APP_ENV != "production":
             "status": "connected",
             "database": result.scalar(),
         }
+
+from app.api.ai_assistant import router as assistant_router
+app.include_router(assistant_router)
