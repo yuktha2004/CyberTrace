@@ -1,3 +1,4 @@
+import ScreenshotScanner from "./ScreenshotScanner";
 import AIAssistant from "./AIAssistant";
 import { useState, useEffect, useCallback } from "react";
 
@@ -1161,7 +1162,7 @@ export default function App() {
         </header>
 
         <Routes>
-          <Route path="/assistant" element={<AIAssistant token={token} currentUser={currentUser} onLogout={handleLogout} apiUrl={API_URL} />} />
+          <Route path="/assistant" element={<><ScreenshotScanner token={token} apiUrl={API_URL} /><AIAssistant token={token} currentUser={currentUser} onLogout={handleLogout} apiUrl={API_URL} /></>} />
           <Route
             path="/"
             element={

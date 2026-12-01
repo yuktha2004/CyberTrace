@@ -7,8 +7,30 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-OLLAMA_URL = "http://127.0.0.1:11434"
-OLLAMA_MODEL = "qwen2.5:0.5b"
+OLLAMA_URL = os.getenv(
+    "CYBERTRACE_OLLAMA_URL",
+    "http://127.0.0.1:11434"
+).rstrip("/")
+
+AI_PROVIDER = os.getenv(
+    "CYBERTRACE_AI_PROVIDER", "local"
+).lower()
+
+CLOUD_URL = os.getenv(
+    "CYBERTRACE_CLOUD_URL", ""
+).rstrip("/")
+
+CLOUD_KEY = os.getenv(
+    "CYBERTRACE_CLOUD_KEY", ""
+)
+
+CLOUD_MODEL = os.getenv(
+    "CYBERTRACE_CLOUD_MODEL", ""
+)
+OLLAMA_MODEL = os.getenv(
+    "CYBERTRACE_OLLAMA_MODEL",
+    "qwen2.5:0.5b"
+)
 
 AI_LOCK = threading.Lock()
 
@@ -33,6 +55,30 @@ Rules:
 
 
 def check_ai_status():
+    if AI_PROVIDER == "disabled":
+        return {
+            "online": False,
+            "model": "disabled",
+            "model_available": False,
+            "provider": "disabled"
+        }
+
+    if AI_PROVIDER == "cloud":
+        return {
+            "online": False,
+            "model": CLOUD_MODEL,
+            "model_available": False,
+            "provider": "cloud",
+            "configured": bool(
+                CLOUD_URL.startswith("https://")
+                and CLOUD_KEY and CLOUD_MODEL
+            )
+        }
+
+    return check_local_status()
+
+
+def check_local_status():
     """Check whether the local AI model is available."""
 
     try:
@@ -64,6 +110,74 @@ def check_ai_status():
 
 
 def generate_ai_response(message: str):
+    if AI_PROVIDER == "disabled":
+        return None
+
+    if AI_PROVIDER == "cloud":
+        return generate_cloud_response(message)
+
+    return generate_local_response(message)
+
+
+def generate_cloud_response(message: str):
+    if not (
+        CLOUD_URL.startswith("https://")
+        and CLOUD_KEY
+        and CLOUD_MODEL
+    ):
+        return None
+
+    if not AI_LOCK.acquire(blocking=False):
+        return None
+
+    try:
+        response = requests.post(
+            CLOUD_URL + "/chat/completions",
+            headers={
+                "Authorization": "Bearer " + CLOUD_KEY,
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": CLOUD_MODEL,
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": SYSTEM_PROMPT
+                    },
+                    {
+                        "role": "user",
+                        "content": message[:3000]
+                    }
+                ],
+                "temperature": 0.2,
+                "max_tokens": 180
+            },
+            timeout=(5, 25),
+            allow_redirects=False
+        )
+
+        if response.status_code != 200:
+            return None
+
+        return (
+            response.json()["choices"][0]
+            ["message"]["content"].strip()
+        )
+
+    except (
+        requests.RequestException,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError
+    ):
+        return None
+
+    finally:
+        AI_LOCK.release()
+
+
+def generate_local_response(message: str):
     """Generate a short response using the local AI model."""
 
     message = message.strip()[:3000]

@@ -126,14 +126,68 @@ RECOVERY_ACTIONS = {
 }
 
 
-def classify_scam(message: str):
 
-    message = message.lower()
+STRONG_INDICATORS = {
+    "financial_fraud": [
+        "share your otp", "verify your kyc",
+        "unauthorized transaction",
+        "money deducted", "upi scam",
+        "bank account blocked",
+        "payment fraud", "bank fraud",
+        "ಹಣ ಕಳೆದುಕೊಂಡೆ", "ಬ್ಯಾಂಕ್ ವಂಚನೆ",
+        "पैसे कट गए", "बैंक धोखाधड़ी"
+    ],
+    "job_scam": [
+        "registration fee", "fake job",
+        "job offer scam", "training fee",
+        "pay for interview", "task scam",
+        "ಉದ್ಯೋಗ ವಂಚನೆ", "नौकरी के नाम पर"
+    ],
+    "investment_fraud": [
+        "guaranteed returns", "double your money",
+        "withdrawal fee", "fake trading",
+        "investment scam", "crypto scam",
+        "ಹೂಡಿಕೆ ವಂಚನೆ", "निवेश धोखाधड़ी"
+    ],
+    "malware": [
+        "installed apk", "malicious apk",
+        "remote access", "files encrypted",
+        "ransomware", "anydesk",
+        "teamviewer", "spyware"
+    ],
+    "digital_arrest": [
+        "digital arrest", "fake police",
+        "arrest warrant", "police custody",
+        "money laundering case",
+        "ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್", "डिजिटल अरेस्ट"
+    ],
+    "identity_theft": [
+        "identity theft", "fake profile",
+        "stolen identity", "aadhaar misuse",
+        "account impersonation"
+    ],
+    "shopping_fraud": [
+        "fake seller", "fake shopping",
+        "order never arrived",
+        "delivery scam", "parcel scam",
+        "refund scam"
+    ],
+    "phishing": [
+        "phishing", "fake login",
+        "suspicious link", "verify account",
+        "click this link", "reset your password",
+        "account suspension"
+    ]
+}
+
+
+def classify_scam(message: str):
+    message = message.casefold()
+
     scores = {}
 
     for category, keywords in SCAM_RULES.items():
-
-        scores[category] = sum(
+        score = sum(
             1 for keyword in keywords
             if re.search(
                 r"\b" + re.escape(keyword) + r"\b",
@@ -141,10 +195,18 @@ def classify_scam(message: str):
             )
         )
 
+        score += sum(
+            4 for phrase in
+            STRONG_INDICATORS.get(category, [])
+            if phrase.casefold() in message
+        )
+
+        scores[category] = score
+
     category = max(scores, key=scores.get)
 
-    if scores[category] == 0:
-        category = "unknown"
+    if scores[category] < 2:
+        return "unknown"
 
     return category
 
@@ -171,7 +233,7 @@ def get_recovery_guidance(message: str):
         "reporting_portals": portals,
         "financial_fraud_helpline": "1930",
         "disclaimer": (
-            "Classification is preliminary. "
+            "CyberTrace is independent and is not affiliated with government authorities. Classification is preliminary. "
             "CyberTrace provides guidance and cannot "
             "guarantee financial recovery or submit "
             "complaints automatically."

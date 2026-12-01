@@ -1,3 +1,4 @@
+import { useAssistantLanguage } from "./assistantLanguage";
 
 import React, { useState, useEffect, useRef } from "react";
 
@@ -56,8 +57,10 @@ export default function AIAssistant({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [status, setStatus] = useState(null);
-  const [lang, setLang] = useState("en");
+  const { lang, setLang, tr } = useAssistantLanguage();
   const [useAI, setUseAI] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [allowCloud, setAllowCloud] = useState(false);
   const [form, setForm] = useState(empty);
   const [draft, setDraft] = useState("");
   const [subject, setSubject] = useState("");
@@ -129,48 +132,22 @@ export default function AIAssistant({
     });
   }, [messages, busy]);
 
-  // Optional local history
+
+  // Incident history is session-only.
 
   useEffect(() => {
-    if (remember) {
-      try {
-        localStorage.setItem(
-          key,
-          JSON.stringify(messages.slice(-30))
-        );
-      } catch {
-        setNotice("History could not be saved.");
-      }
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Browser storage may be unavailable.
     }
-  }, [messages, remember, key]);
+  }, [key]);
 
   function toggleHistory() {
-    if (remember) {
-      localStorage.removeItem(key);
-      setRemember(false);
-    } else if (
-      window.confirm(
-        "Save incident descriptions on this device? Other people using this browser may access them."
-      )
-    ) {
-      try {
-        const saved = JSON.parse(
-          localStorage.getItem(key) || "[]"
-        );
-
-        if (
-          Array.isArray(saved) &&
-          saved.length &&
-          !messages.length
-        ) {
-          setMessages(saved);
-        }
-      } catch {
-        // Invalid saved history is ignored.
-      }
-
-      setRemember(true);
-    }
+    setRemember(false);
+    setNotice(
+      "For privacy, incident history is kept only in this session."
+    );
   }
 
   // Request management
@@ -214,7 +191,13 @@ export default function AIAssistant({
       try {
         const result = await api("chat", {
           message: text,
-          use_ai: useAI
+          use_ai: useAI,
+          language: lang,
+          allow_cloud: allowCloud,
+          history: messages
+            .filter(m => m.role === "user")
+            .slice(-5)
+            .map(m => String(m.text).slice(0, 1000))
         });
 
         setMessages(m => [
@@ -222,7 +205,8 @@ export default function AIAssistant({
           {
             role: "assistant",
             result,
-            incident: text
+            incident:
+              result.incident_context || text
           }
         ]);
       } catch (e) {
@@ -247,7 +231,10 @@ export default function AIAssistant({
 
   function generate() {
     run(async () => {
-      const result = await api("complaint", form);
+      const result = await api("complaint", {
+        ...form,
+        language: lang
+      });
 
       setDraft(result.complaint);
       setSubject(result.subject);
@@ -309,6 +296,14 @@ export default function AIAssistant({
   // Voice recognition
 
   function listen() {
+    if (listening) {
+      speech.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    setError("");
+
     const Recognition =
       window.SpeechRecognition ||
       window.webkitSpeechRecognition;
@@ -334,6 +329,19 @@ export default function AIAssistant({
 
     speech.current = recognition;
 
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      setListening(true);
+      setNotice("Listening. Speak clearly.");
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      setNotice("");
+    };
+
     recognition.lang = {
       en: "en-IN",
       kn: "kn-IN",
@@ -353,7 +361,25 @@ export default function AIAssistant({
     };
 
     recognition.onerror = event => {
-      setError(`Voice input: ${event.error}`);
+      setListening(false);
+
+      const errors = {
+        "not-allowed":
+          "Allow microphone access in browser settings.",
+        "no-speech":
+          "No speech detected. Try again or type your message.",
+        "audio-capture":
+          "Microphone unavailable. Check Windows input settings.",
+        "network":
+          "Speech service unavailable. Use text input.",
+        "aborted":
+          "Voice input stopped."
+      };
+
+      setError(
+        errors[event.error] ||
+        `Voice input: ${event.error}`
+      );
     };
 
     try {
@@ -376,13 +402,17 @@ export default function AIAssistant({
     const utterance =
       new SpeechSynthesisUtterance(text);
 
-    utterance.lang = "en-IN";
+    utterance.lang = {
+      en: "en-IN",
+      kn: "kn-IN",
+      hi: "hi-IN"
+    }[lang];
 
     window.speechSynthesis.speak(utterance);
   }
 
   return (
-    <section className="cta">
+    <section className="cta" lang={lang}>
 
       <style>{`
 
@@ -551,31 +581,24 @@ export default function AIAssistant({
 
       <div className="ctbar">
         <div>
-          <div className="ctmuted">
-            CYBER INTELLIGENCE / VICTIM ASSISTANCE
-          </div>
+          <div className="ctmuted">{tr("CYBER INTELLIGENCE / VICTIM ASSISTANCE")}</div>
 
-          <h1>CyberTrace Assist</h1>
+          <h1>{tr("CyberTrace Assist")}</h1>
 
-          <p>
-            Identify suspected scams.
-            Take safer next steps.
-          </p>
+          <p>{tr("Identify suspected scams. Take safer next steps.")}</p>
         </div>
 
         <div className="ctactions">
           <span>
             {status?.ai_engine?.online &&
             status?.ai_engine?.model_available
-              ? "● Local AI ready"
+              ? tr("● Local AI ready")
               : status
-                ? "● Rule-based assistance"
-                : "● Status unknown"}
+                ? tr("● Rule-based assistance")
+                : tr("● Status unknown")}
           </span>
 
-          <button onClick={refresh}>
-            Refresh status
-          </button>
+          <button onClick={refresh}>{tr("Refresh status")}</button>
         </div>
       </div>
 
@@ -583,29 +606,20 @@ export default function AIAssistant({
 
       <div className="ctpanel">
 
-        <strong className="cturgent">
-          Lost money to online fraud in India?
-        </strong>
+        <strong className="cturgent">{tr("Lost money to online fraud in India?")}</strong>
 
-        <p>
-          Contact your bank immediately.
-          Do not wait for AI.
-        </p>
+        <p>{tr("Contact your bank immediately. Do not wait for AI.")}</p>
 
         <div className="ctactions">
 
-          <a className="ctlink" href="tel:1930">
-            Call 1930
-          </a>
+          <a className="ctlink" href="tel:1930">{tr("Call 1930")}</a>
 
           <a
             className="ctlink"
             href="https://cybercrime.gov.in/"
             target="_blank"
             rel="noopener noreferrer"
-          >
-            Official reporting portal
-          </a>
+          >{tr("Official reporting portal")}</a>
 
         </div>
       </div>
@@ -617,7 +631,7 @@ export default function AIAssistant({
         <div className="ctactions">
 
           <select
-            aria-label="Interface language"
+            aria-label={tr("Interface language")}
             value={lang}
             onChange={e => setLang(e.target.value)}
           >
@@ -634,16 +648,36 @@ export default function AIAssistant({
                 setUseAI(e.target.checked)
               }
             />
-            {" "}Local AI
+            {" "}{tr("Enable AI summaries")}
           </label>
+
+          {status?.provider === "cloud" && (
+            <label>
+              <input
+                type="checkbox"
+                checked={allowCloud}
+                onChange={e => {
+                  if (!e.target.checked) {
+                    setAllowCloud(false);
+                    return;
+                  }
+                  setAllowCloud(window.confirm(
+                    "Allow masked incident text to be sent to the configured cloud AI provider? Masking is not complete."
+                  ));
+                }}
+              />
+              {" "}{tr("Allow cloud AI")}
+            </label>
+          )}
 
           <label>
             <input
               type="checkbox"
               checked={remember}
+              disabled
               onChange={toggleHistory}
             />
-            {" "}Save on this device
+            {" "}{tr("Session-only history")}
           </label>
 
         </div>
@@ -665,12 +699,8 @@ export default function AIAssistant({
       </div>
 
       <p className="ctmuted">
-        Never enter OTPs, passwords, PINs or card
-        numbers. Masking is limited. Language
-        selection changes key controls and voice
-        input; backend guidance is currently English.
-        Each request is assessed independently.
-      </p>
+        {tr("Never enter OTPs, passwords, PINs or card numbers. Masking is limited. Clear history before starting a different incident.")}
+        </p>
 
       {/* Quick scam actions */}
 
@@ -684,11 +714,11 @@ export default function AIAssistant({
           "I received a phishing message"
         ].map(value => (
           <button
-            key={value}
+            key={tr(value)}
             disabled={busy}
-            onClick={() => setInput(value)}
+            onClick={() => setInput(tr(value))}
           >
-            {value}
+            {tr(value)}
           </button>
         ))}
 
@@ -699,10 +729,7 @@ export default function AIAssistant({
       <div className="ctchat" aria-live="polite">
 
         {!messages.length && (
-          <p>
-            Tell me what happened, without sharing
-            private credentials.
-          </p>
+          <p>{tr("Tell me what happened, without sharing private credentials.")}</p>
         )}
 
         {messages.map((message, index) =>
@@ -723,12 +750,7 @@ export default function AIAssistant({
               <div className="ctbar">
 
                 <strong>
-                  {String(
-                    message.result.scam_type ||
-                    "unknown"
-                  )
-                    .replaceAll("_", " ")
-                    .toUpperCase()}
+                  {tr(message.result.scam_type || "unknown")}
                 </strong>
 
                 <span
@@ -739,8 +761,8 @@ export default function AIAssistant({
                   }
                 >
                   {message.result.urgency === "urgent"
-                    ? "URGENT"
-                    : "Preliminary assessment"}
+                    ? tr("URGENT")
+                    : tr("Preliminary assessment")}
                 </span>
 
               </div>
@@ -748,16 +770,33 @@ export default function AIAssistant({
               <p className="ctmuted">
 
                 {message.result.ai_used
-                  ? "AI-assisted assessment"
-                  : "Rule-based assessment"}
+                  ? tr("AI-assisted assessment")
+                  : tr("Rule-based assessment")}
 
                 {" · "}
 
                 {message.result.privacy_masking_applied
-                  ? "Masking applied"
-                  : "No masking triggered"}
+                  ? tr("Masking applied")
+                  : tr("No masking triggered")}
 
               </p>
+
+              <p>{tr(
+          message.result.scam_type === "unknown"
+          ? "Please provide more details about the incident."
+          : "Your description may indicate a cyber scam. Follow the recovery steps below."
+        )}</p>
+
+              {message.result.context_used && (
+                <p className="ctmuted">{tr("Previous incident messages included.")}</p>
+              )}
+
+              {message.result.ai_summary && (
+                <div className="ctpanel">
+                  <strong>{tr("AI-generated summary — unverified")}</strong>
+                  <p>{message.result.ai_summary}</p>
+                </div>
+              )}
 
               <h3>{t[2]}</h3>
 
@@ -769,7 +808,7 @@ export default function AIAssistant({
                     []
                   )
                 ].map(action => (
-                  <li key={action}>{action}</li>
+                  <li key={action}>{tr(action)}</li>
                 ))}
 
               </ol>
@@ -791,7 +830,7 @@ export default function AIAssistant({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {portal.name}
+                      {tr(portal.name)}
                     </a>
                   ))}
 
@@ -810,17 +849,15 @@ export default function AIAssistant({
                       (
                         message.result.recovery_actions ||
                         []
-                      ).join(". ")
+                      ).map(tr).join(". ")
                     )
                   }
-                >
-                  Read guidance aloud
-                </button>
+                >{tr("Read guidance aloud")}</button>
 
               </div>
 
               <p className="ctmuted">
-                {message.result.disclaimer}
+                {tr(message.result.disclaimer)}
               </p>
 
             </article>
@@ -828,7 +865,7 @@ export default function AIAssistant({
         )}
 
         {busy && (
-          <p>Processing request...</p>
+          <p>{tr("Processing request...")}</p>
         )}
 
         <div ref={end} />
@@ -866,7 +903,9 @@ export default function AIAssistant({
               disabled={busy}
               onClick={listen}
             >
-              Voice input
+              {listening
+                ? tr("Stop listening")
+                : tr("Voice input")}
             </button>
 
             <button
@@ -893,9 +932,7 @@ export default function AIAssistant({
           {t[3]}
         </button>
 
-        <a className="ctlink" href="/scanner">
-          Open existing threat scanner
-        </a>
+        <a className="ctlink" href="/scanner">{tr("Open existing threat scanner")}</a>
 
       </div>
 
@@ -907,7 +944,7 @@ export default function AIAssistant({
 
           <div className="ctbar">
 
-            <h2>Complaint workspace</h2>
+            <h2>{tr("Complaint workspace")}</h2>
 
             <button
               disabled={busy}
@@ -916,9 +953,7 @@ export default function AIAssistant({
                 setDraft("");
                 setForm(empty);
               }}
-            >
-              Close
-            </button>
+            >{tr("Close")}</button>
 
           </div>
 
@@ -929,11 +964,7 @@ export default function AIAssistant({
             }}
           >
 
-            <label>
-
-              Incident description
-
-              <textarea
+            <label>{tr("Incident description")}<textarea
                 required
                 minLength={3}
                 maxLength={3000}
@@ -961,7 +992,7 @@ export default function AIAssistant({
 
                 <label key={key}>
 
-                  {label}
+                  {tr(label)}
 
                   <input
                     type={
@@ -988,9 +1019,7 @@ export default function AIAssistant({
             <button
               className="ctprimary"
               disabled={busy}
-            >
-              Generate complaint
-            </button>
+            >{tr("Generate complaint")}</button>
 
           </form>
 
@@ -998,11 +1027,7 @@ export default function AIAssistant({
 
             <>
 
-              <label>
-
-                Subject
-
-                <input
+              <label>{tr("Subject")}<input
                   value={subject}
                   onChange={e =>
                     setSubject(e.target.value)
@@ -1011,11 +1036,7 @@ export default function AIAssistant({
 
               </label>
 
-              <label>
-
-                Review and edit draft
-
-                <textarea
+              <label>{tr("Review and edit draft")}<textarea
                   rows={16}
                   value={draft}
                   onChange={e =>
@@ -1027,24 +1048,15 @@ export default function AIAssistant({
 
               <div className="ctactions">
 
-                <button onClick={copy}>
-                  Copy
-                </button>
+                <button onClick={copy}>{tr("Copy")}</button>
 
-                <button onClick={download}>
-                  Download TXT
-                </button>
+                <button onClick={download}>{tr("Download TXT")}</button>
 
-                <button onClick={email}>
-                  Open email draft
-                </button>
+                <button onClick={email}>{tr("Open email draft")}</button>
 
               </div>
 
-              <p className="ctmuted">
-                Not submitted. Verify the recipient
-                and all details before sending.
-              </p>
+              <p className="ctmuted">{tr("Not submitted. Verify the recipient and all details before sending.")}</p>
 
             </>
 
@@ -1058,13 +1070,13 @@ export default function AIAssistant({
 
       {error && (
         <p role="alert" className="cterror">
-          {error}
+          {tr(error)}
         </p>
       )}
 
       {notice && (
         <p role="status" className="ctnotice">
-          {notice}
+          {tr(notice)}
         </p>
       )}
 

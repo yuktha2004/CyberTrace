@@ -129,3 +129,90 @@ if APP_ENV != "production":
 
 from app.api.ai_assistant import router as assistant_router
 app.include_router(assistant_router)
+
+from app.api.screenshot_ocr import router as screenshot_router
+app.include_router(screenshot_router)
+
+
+# Basic single-process assistant rate limiting.
+
+import time
+import threading
+from collections import deque
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS = {}
+_RATE_WINDOW = 60
+_RATE_LIMIT = 20
+
+
+@app.middleware("http")
+async def assistant_rate_limit(request: Request, call_next):
+    if (
+        request.method == "POST"
+        and request.url.path.startswith(
+            "/api/assistant/"
+        )
+    ):
+        client = (
+            request.client.host
+            if request.client else "unknown"
+        )
+
+        now = time.monotonic()
+
+        with _RATE_LOCK:
+            expired = [
+                key for key, values
+                in _RATE_BUCKETS.items()
+                if not values
+                or now - values[-1] >= _RATE_WINDOW
+            ]
+
+            for key in expired:
+                _RATE_BUCKETS.pop(key, None)
+
+            if (
+                client not in _RATE_BUCKETS
+                and len(_RATE_BUCKETS) >= 10000
+            ):
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": "Service busy. Try again."
+                    }
+                )
+
+            bucket = _RATE_BUCKETS.setdefault(
+                client, deque()
+            )
+
+            while (
+                bucket
+                and now - bucket[0] >= _RATE_WINDOW
+            ):
+                bucket.popleft()
+
+            if len(bucket) >= _RATE_LIMIT:
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "detail": "Too many requests. "
+                        "Please wait one minute."
+                    },
+                    headers={"Retry-After": "60"}
+                )
+
+            bucket.append(now)
+
+    response = await call_next(request)
+
+    if request.url.path.startswith("/api/assistant/"):
+        response.headers["Cache-Control"] = "no-store"
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+    return response
