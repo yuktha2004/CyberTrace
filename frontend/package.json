@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/generate-sw.mjs && node --check dist/sw.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

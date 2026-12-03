@@ -235,3 +235,272 @@ def generate_local_response(message: str):
 
     finally:
         AI_LOCK.release()
+
+
+# CYBERTRACE MULTI-PROVIDER AI V1
+
+import time
+from urllib.parse import urlsplit
+
+PROVIDER_LOCK = threading.Lock()
+PROVIDER_STATE_LOCK = threading.Lock()
+PROVIDER_STATE = {}
+
+# Preserve compatibility with the existing cloud configuration.
+CLOUD_PROVIDERS = [
+    {
+        "name": "primary",
+        "url": CLOUD_URL,
+        "key": CLOUD_KEY,
+        "model": CLOUD_MODEL
+    },
+    {
+        "name": "secondary",
+        "url": os.getenv(
+            "CYBERTRACE_SECONDARY_CLOUD_URL", ""
+        ).rstrip("/"),
+        "key": os.getenv(
+            "CYBERTRACE_SECONDARY_CLOUD_KEY", ""
+        ),
+        "model": os.getenv(
+            "CYBERTRACE_SECONDARY_CLOUD_MODEL", ""
+        )
+    }
+]
+
+LOCAL_FALLBACK = os.getenv(
+    "CYBERTRACE_LOCAL_AI_FALLBACK", "false"
+).lower() == "true"
+
+
+def provider_configured(provider):
+    try:
+        url = urlsplit(provider["url"])
+
+        return bool(
+            url.scheme == "https"
+            and url.hostname
+            and not url.username
+            and not url.password
+            and not url.query
+            and not url.fragment
+            and provider["key"]
+            and provider["model"]
+        )
+    except ValueError:
+        return False
+
+
+def provider_state(name):
+    with PROVIDER_STATE_LOCK:
+        return dict(PROVIDER_STATE.get(name, {}))
+
+
+def mark_provider(name, status, cooldown=0):
+    with PROVIDER_STATE_LOCK:
+        PROVIDER_STATE[name] = {
+            "status": status,
+            "checked_at": time.time(),
+            "retry_after": time.monotonic() + cooldown
+        }
+
+
+def provider_available(name):
+    state = provider_state(name)
+
+    return time.monotonic() >= state.get(
+        "retry_after", 0
+    )
+
+
+def cloud_attempt(provider, message):
+    name = provider["name"]
+
+    if not provider_configured(provider):
+        return None
+
+    if not provider_available(name):
+        return None
+
+    try:
+        response = requests.post(
+            provider["url"] + "/chat/completions",
+            headers={
+                "Authorization": "Bearer " + provider["key"],
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": provider["model"],
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": SYSTEM_PROMPT
+                    },
+                    {
+                        "role": "user",
+                        "content": message[:3000]
+                    }
+                ],
+                "temperature": 0.2,
+                "max_tokens": 180
+            },
+            timeout=(4, 12),
+            allow_redirects=False
+        )
+
+        code = response.status_code
+
+        if code == 429:
+            try:
+                delay = int(
+                    response.headers.get("Retry-After", "120")
+                )
+            except (TypeError, ValueError):
+                delay = 120
+
+            mark_provider(
+                name, "rate_limited",
+                max(60, min(delay, 3600))
+            )
+            return None
+
+        if code in (401, 403):
+            mark_provider(name, "authentication_error", 600)
+            return None
+
+        if code != 200:
+            mark_provider(name, "unavailable", 60)
+            return None
+
+        content = response.json()["choices"][0]["message"]["content"]
+
+        if not isinstance(content, str) or not content.strip():
+            mark_provider(name, "invalid_response", 60)
+            return None
+
+        mark_provider(name, "recent_success")
+
+        return {
+            "text": content.strip(),
+            "provider": name
+        }
+
+    except (
+        requests.RequestException,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError
+    ):
+        mark_provider(name, "unavailable", 60)
+        return None
+
+
+def check_ai_status():
+    if AI_PROVIDER == "disabled":
+        return {
+            "online": False,
+            "model_available": False,
+            "provider": "disabled",
+            "cloud_configured": False,
+            "providers": []
+        }
+
+    if AI_PROVIDER == "local":
+        result = check_local_status()
+        result["provider"] = "local"
+        result["cloud_configured"] = False
+        return result
+
+    providers = []
+
+    for provider in CLOUD_PROVIDERS:
+        configured = provider_configured(provider)
+        state = provider_state(provider["name"])
+
+        status = (
+            state.get("status", "not_tested")
+            if configured else "not_configured"
+        )
+
+        providers.append({
+            "name": provider["name"],
+            "model": provider["model"],
+            "configured": configured,
+            "status": status,
+            "checked_at": state.get("checked_at"),
+            "cooldown_active": not provider_available(
+                provider["name"]
+            )
+        })
+
+    recent_success = any(
+        item["status"] == "recent_success"
+        and time.time() - (item["checked_at"] or 0) < 120
+        for item in providers
+    )
+
+    return {
+        "online": recent_success,
+        "model_available": recent_success,
+        "provider": AI_PROVIDER,
+        "cloud_configured": any(
+            item["configured"] for item in providers
+        ),
+        "local_fallback_enabled": LOCAL_FALLBACK,
+        "providers": providers
+    }
+
+
+def generate_ai_with_provider(message, allow_cloud=False):
+    message = message.strip()[:3000]
+
+    if not message or AI_PROVIDER == "disabled":
+        return None
+
+    if AI_PROVIDER not in ("local", "cloud", "auto"):
+        return None
+
+    if not PROVIDER_LOCK.acquire(blocking=False):
+        return None
+
+    try:
+        if (
+            AI_PROVIDER in ("cloud", "auto")
+            and allow_cloud
+        ):
+            for provider in CLOUD_PROVIDERS:
+                result = cloud_attempt(provider, message)
+
+                if result:
+                    return result
+
+        use_local = (
+            AI_PROVIDER == "local"
+            or (
+                AI_PROVIDER in ("cloud", "auto")
+                and LOCAL_FALLBACK
+            )
+        )
+
+        if use_local:
+            text = generate_local_response(message)
+
+            if text:
+                return {
+                    "text": text,
+                    "provider": "local"
+                }
+
+        return None
+
+    finally:
+        PROVIDER_LOCK.release()
+
+
+def generate_ai_response(message, allow_cloud=False):
+    result = generate_ai_with_provider(
+        message, allow_cloud=allow_cloud
+    )
+
+    return result["text"] if result else None

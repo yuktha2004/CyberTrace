@@ -1,32 +1,8 @@
 
 const CACHE_PREFIX = "cybertrace-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v3-69615f0befec8c33";
+const CACHE_NAME = CACHE_PREFIX + "__CACHE_VERSION__";
 
-const PUBLIC_ASSETS = [
-  "/assets/AIAssistant-BRTafANQ.js",
-  "/assets/Auth-Be_N3lkW.css",
-  "/assets/Auth-DdUx7Ak1.js",
-  "/assets/CorrelationDashboard-BbRzTvXg.css",
-  "/assets/CorrelationDashboard-Bl4RkKk-.js",
-  "/assets/Dashboard-BA_cjnyr.js",
-  "/assets/FileScanner-DtoVyl2k.js",
-  "/assets/MessageScanner-CHEYp0ie.js",
-  "/assets/ScreenshotScanner-C5M9q0dJ.js",
-  "/assets/ThreatGlobe-BPpr0f-M.css",
-  "/assets/ThreatGlobe-DTD2CSsO.js",
-  "/assets/ThreatIntelligenceExplorer-DEWeattQ.js",
-  "/assets/assistantLanguage-BGf34UgX.js",
-  "/assets/index-ZDuEguQv.css",
-  "/assets/index-sg_6yqia.js",
-  "/assets/jsx-runtime-D3jfb0Ew.js",
-  "/index.html",
-  "/manifest.webmanifest",
-  "/offline.html",
-  "/pwa-icons/apple-touch-icon.png",
-  "/pwa-icons/icon-192.png",
-  "/pwa-icons/icon-512.png",
-  "/pwa-icons/maskable-512.png"
-];
+const PUBLIC_ASSETS = __PUBLIC_ASSETS__;
 const ALLOWED = new Set(PUBLIC_ASSETS);
 
 self.addEventListener("install", event => {
@@ -115,7 +91,7 @@ self.addEventListener("fetch", event => {
 
       return (
         await cache.match("/index.html") ||
-        await cache.match("/offline.html") ||
+        await cache.match("/offline-fallback.html") ||
         new Response("Offline cache unavailable.", {
           status: 503
         })

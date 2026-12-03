@@ -10,7 +10,7 @@ from app.api.auth import get_current_user
 
 from app.services.ollama_service import (
     check_ai_status,
-    generate_ai_response
+    generate_ai_with_provider
 )
 
 from app.services.scam_recovery_service import (
@@ -343,12 +343,10 @@ def assistant_chat(data: ChatRequest):
 
     ai_summary = None
 
-    permitted = (
-        AI_PROVIDER == "local"
-        or (
-            AI_PROVIDER == "cloud"
-            and data.allow_cloud
-        )
+    ai_provider_used = None
+
+    permitted = AI_PROVIDER in (
+        "local", "cloud", "auto"
     )
 
     # Never delay urgent recovery instructions
@@ -365,10 +363,13 @@ def assistant_chat(data: ChatRequest):
             + safe_message[-2400:]
         )
 
-        generated = generate_ai_response(prompt)
+        generated = generate_ai_with_provider(
+            prompt,
+            allow_cloud=data.allow_cloud
+        )
 
         if generated:
-            candidate = generated.strip()
+            candidate = generated["text"].strip()
 
             blocked = [
                 "http", "www.", "guaranteed",
@@ -388,12 +389,14 @@ def assistant_chat(data: ChatRequest):
                 ai_summary = mask_sensitive_data(
                     candidate
                 )
+                ai_provider_used = generated["provider"]
 
     return {
         "assistant": "CyberTrace Assist",
         "reply": reply,
         "ai_summary": ai_summary,
         "ai_used": ai_summary is not None,
+        "ai_provider_used": ai_provider_used,
         "response_mode": (
             "hybrid" if ai_summary else "rule_based"
         ),

@@ -592,9 +592,17 @@ export default function AIAssistant({
           <span>
             {status?.ai_engine?.online &&
             status?.ai_engine?.model_available
-              ? tr("● Local AI ready")
+              ? (
+                  status?.provider === "local"
+                    ? tr("● Local AI ready")
+                    : "● Recent cloud AI success"
+                )
               : status
-                ? tr("● Rule-based assistance")
+                ? (
+                    status?.ai_engine?.cloud_configured
+                      ? "● Cloud configured / rules available"
+                      : tr("● Rule-based assistance")
+                  )
                 : tr("● Status unknown")}
           </span>
 
@@ -651,7 +659,7 @@ export default function AIAssistant({
             {" "}{tr("Enable AI summaries")}
           </label>
 
-          {status?.provider === "cloud" && (
+          {["cloud", "auto"].includes(status?.provider) && (
             <label>
               <input
                 type="checkbox"
@@ -662,7 +670,7 @@ export default function AIAssistant({
                     return;
                   }
                   setAllowCloud(window.confirm(
-                    "Allow masked incident text to be sent to the configured cloud AI provider? Masking is not complete."
+                    "Allow masked incident text to be sent to configured cloud AI providers, including a backup provider if needed? Masking is not complete."
                   ));
                 }}
               />
@@ -795,6 +803,9 @@ export default function AIAssistant({
                 <div className="ctpanel">
                   <strong>{tr("AI-generated summary — unverified")}</strong>
                   <p>{message.result.ai_summary}</p>
+                  <small className="ctmuted">
+                    Provider: {message.result.ai_provider_used || "Unknown"}
+                  </small>
                 </div>
               )}
 
