@@ -1,3 +1,4 @@
+import { scannerFetch, localMessage } from "../services/fallbackIntegration";
 import { useState } from "react";
 
 import {
@@ -334,7 +335,7 @@ export default function MessageScanner({
             : `CyberTrace ${selectedChannel.name} Scanner`
       };
 
-      const evidenceResponse = await fetch(
+      const evidenceResponse = await scannerFetch(
         `${API_URL}/api/evidence/`,
         {
           method: "POST",
@@ -348,7 +349,7 @@ export default function MessageScanner({
         "Could not submit message evidence."
       );
 
-      const analysisResponse = await fetch(
+      const analysisResponse = await scannerFetch(
         `${API_URL}/api/analysis/analyze-message/${evidence.id}`,
         {
           method: "POST",
@@ -376,6 +377,19 @@ export default function MessageScanner({
         // even if refreshing scan history fails.
       }
     } catch (err) {
+      if (err.fallbackAllowed &&
+          localStorage.getItem("cybertrace_token") === token) {
+        try {
+          setResult(localMessage(
+            message, channel, sender, subject
+          ));
+          return;
+        } catch (localError) {
+          setError(localError.message);
+          return;
+        }
+      }
+
       setError(
         err.message ||
           "Could not connect to CyberTrace backend."
@@ -1202,7 +1216,7 @@ export default function MessageScanner({
                   <ShieldCheck size={25} />
 
                   <strong>
-                    No stored exact URLhaus matches
+                    {result.analysis_mode === "browser" ? "URLhaus was not checked. No reputation conclusion is available." : "No stored exact URLhaus matches"}
                   </strong>
 
                   <p>

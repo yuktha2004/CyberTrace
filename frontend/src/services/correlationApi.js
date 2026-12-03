@@ -1,3 +1,4 @@
+import { resilientFetch } from "../services/resilience";
 
 import { API_URL as CORRELATION_API_URL } from "../config/api";
 
@@ -15,7 +16,7 @@ function getAuthHeaders() {
 }
 
 export async function getCorrelations() {
-  const response = await fetch(
+  const response = await resilientFetch(
     `${CORRELATION_API_URL}/api/correlations/`,
     {
       method: "GET",
@@ -33,7 +34,7 @@ export async function getCorrelations() {
 }
 
 export async function analyzeCorrelations() {
-  const response = await fetch(
+  const response = await resilientFetch(
     `${CORRELATION_API_URL}/api/correlations/analyze`,
     {
       method: "POST",

@@ -1,0 +1,15 @@
+.venv
+venv
+.env
+.env.*
+__pycache__
+**/__pycache__
+*.pyc
+*.zip
+*.bak
+backups
+uploads
+temp
+.pytest_cache
+tests
+.git

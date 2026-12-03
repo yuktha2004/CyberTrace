@@ -1,0 +1,406 @@
+{
+  "version": "3.0",
+  "message_rules": [
+    {
+      "category": "urgency",
+      "label": "Urgency or pressure",
+      "weight": 15,
+      "patterns": [
+        "\\bact\\s+now\\b",
+        "\\bimmediate(?:ly)?\\b",
+        "\\burgent(?:ly)?\\b",
+        "\\bfinal\\s+warning\\b",
+        "\\blast\\s+chance\\b",
+        "\\bwithin\\s+\\d+\\s+(?:minutes?|hours?)\\b",
+        "\\baction\\s+required\\b",
+        "\\blimited\\s+time\\b",
+        "\\brespond\\s+now\\b",
+        "तुरंत",
+        "अभी जवाब",
+        "अंतिम चेतावनी",
+        "ತಕ್ಷಣ",
+        "ಕೊನೆಯ ಎಚ್ಚರಿಕೆ",
+        "जल्दी करें",
+        "अभी भुगतान",
+        "तಕ್ಷಣವೇ",
+        "ಈಗಲೇ"
+      ]
+    },
+    {
+      "category": "account_threat",
+      "label": "Account suspension or threatening language",
+      "weight": 20,
+      "patterns": [
+        "\\baccount\\s+(?:has\\s+been\\s+|will\\s+be\\s+)?(?:blocked|suspended|disabled|locked|closed)\\b",
+        "\\baccount\\s+suspension\\b",
+        "\\blegal\\s+action\\b",
+        "\\barrest\\s+warrant\\b",
+        "\\bdigital\\s+arrest\\b",
+        "\\bservice\\s+will\\s+be\\s+disconnected\\b",
+        "\\baccount\\s+will\\s+expire\\b",
+        "डिजिटल अरेस्ट",
+        "गिरफ्तारी की धमकी",
+        "खाता बंद हो जाएगा",
+        "ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್",
+        "ಖಾತೆ ಸ್ಥಗಿತ",
+        "ಬಂಧನದ ಬೆದರಿಕೆ",
+        "गिरफ्तार कर",
+        "खाता ब्लॉक",
+        "ಬಂಧಿಸಲಾಗುತ್ತದೆ",
+        "ಖಾತೆ.{0,20}ಮುಚ್ಚಲಾಗುತ್ತದೆ"
+      ]
+    },
+    {
+      "category": "credential_request",
+      "label": "Request for sensitive credentials",
+      "weight": 30,
+      "patterns": [
+        "\\b(?:share|send|provide|enter|submit|confirm|tell|forward|reply\\s+with)\\s+(?:us\\s+)?(?:your\\s+|the\\s+)?(?:otp|password|pin|cvv|verification\\s+code|security\\s+code|upi\\s+pin|login\\s+credentials)\\b",
+        "\\bverify\\s+your\\s+password\\b",
+        "\\bconfirm\\s+your\\s+bank\\s+details\\b",
+        "\\bprovide\\s+your\\s+card\\s+details\\b",
+        "\\bshare\\s+your\\s+screen\\b",
+        "\\bprovide\\s+your\\s+aadhaar\\s+number\\b",
+        "\\botp\\b.{0,25}\\b(?:send|share|provide|reply)\\b",
+        "\\b(?:send|share|provide|enter)\\b.{0,20}\\botp\\b",
+        "(?:otp|ओटीपी|पिन|पासवर्ड).{0,30}(?:बताएं|भेजें|साझा करें|बताओ)",
+        "(?:otp|ಒಟಿಪಿ|ಪಿನ್|ಪಾಸ್‌ವರ್ಡ್).{0,30}(?:ಹೇಳಿ|ಕಳುಹಿಸಿ|ಹಂಚಿಕೊಳ್ಳಿ)",
+        "(?:बताएं|भेजें|साझा करें).{0,20}(?:otp|ओटीपी|पिन)",
+        "(?:ಹೇಳಿ|ಕಳುಹಿಸಿ).{0,20}(?:otp|ಒಟಿಪಿ|ಪಿನ್)",
+        "(?:otp|ओटीपी).{0,20}(?:दीजिए|देना होगा)",
+        "(?:otp|ಒಟಿಪಿ).{0,20}(?:ನೀಡಿ|ಕೊಡಿ)"
+      ]
+    },
+    {
+      "category": "banking_kyc",
+      "label": "Banking or KYC-related request",
+      "weight": 15,
+      "patterns": [
+        "\\bkyc\\s+(?:update|verification|expired|pending)\\b",
+        "\\bupdate\\s+(?:your\\s+)?kyc\\b",
+        "\\bcomplete\\s+(?:your\\s+)?kyc\\b",
+        "\\bverify\\s+(?:your\\s+)?bank\\s+account\\b",
+        "\\bpan\\s+card\\s+update\\b",
+        "\\baadhaar\\s+verification\\b",
+        "\\breactivate\\s+(?:your\\s+)?account\\b",
+        "\\bnet\\s+banking\\s+verification\\b",
+        "केवाईसी अपडेट",
+        "बैंक खाता सत्यापित",
+        "kyc.{0,20}अपडेट",
+        "kyc.{0,20}ನವೀಕರಿಸಿ",
+        "ಬ್ಯಾಂಕ್ ಖಾತೆ ಪರಿಶೀಲಿಸಿ"
+      ]
+    },
+    {
+      "category": "reward_scam",
+      "label": "Unexpected prize, lottery or reward",
+      "weight": 25,
+      "patterns": [
+        "\\byou\\s+have\\s+won\\b",
+        "\\byou\\s+won\\b",
+        "\\blottery\\s+winner\\b",
+        "\\bclaim\\s+(?:your\\s+)?(?:prize|reward|cashback)\\b",
+        "\\bcongratulations.{0,50}\\b(?:winner|won|prize)\\b",
+        "\\bfree\\s+(?:iphone|gift\\s+card|cash|money)\\b",
+        "\\blucky\\s+winner\\b",
+        "\\bselected\\s+for\\s+a\\s+reward\\b",
+        "लॉटरी जीती",
+        "इनाम पाने",
+        "ಬಹುಮಾನ ಗೆದ್ದ",
+        "ಲಾಟರಿ ಗೆದ್ದ"
+      ]
+    },
+    {
+      "category": "job_scam",
+      "label": "Potential fake job or recruitment offer",
+      "weight": 20,
+      "patterns": [
+        "\\bearn\\s+.{0,30}\\b(?:daily|per\\s+day)\\b",
+        "\\bjob\\s+without\\s+interview\\b",
+        "\\bregistration\\s+fee\\b",
+        "\\bpay\\s+.{0,30}\\b(?:job|interview|training)\\b",
+        "\\bguaranteed\\s+job\\b",
+        "\\bpaid\\s+review\\s+task\\b",
+        "\\bearn\\s+money\\s+by\\s+liking\\b",
+        "\\bpart[\\s-]?time\\s+task\\s+job\\b",
+        "संदिग्ध नौकरी",
+        "नौकरी.{0,50}(?:पैसे|रुपये|शुल्क|जमा)",
+        "बिना इंटरव्यू नौकरी",
+        "ಅನುಮಾನಾಸ್ಪದ ಉದ್ಯೋಗ",
+        "ಉದ್ಯೋಗ.{0,50}(?:ಹಣ|ಶುಲ್ಕ|ಪಾವತಿ)",
+        "नौकरी.{0,40}(?:फीस|शुल्क)",
+        "ಉದ್ಯೋಗ.{0,40}(?:ಶುಲ್ಕ|ಪಾವತಿಸಿ)"
+      ]
+    },
+    {
+      "category": "investment_scam",
+      "label": "Unrealistic investment or profit claims",
+      "weight": 25,
+      "patterns": [
+        "\\bguaranteed\\s+(?:profit|returns?|income)\\b",
+        "\\bdouble\\s+your\\s+money\\b",
+        "\\brisk[\\s-]?free\\s+investment\\b",
+        "\\binstant\\s+profit\\b",
+        "\\bcrypto\\s+giveaway\\b",
+        "\\b(?:100|200|300|500|1000)\\s*%\\s+(?:profit|returns?)\\b",
+        "\\bno\\s+risk\\s+high\\s+returns?\\b",
+        "\\bguaranteed\\s+trading\\s+signals?\\b",
+        "गारंटीड रिटर्न",
+        "पैसे दोगुने",
+        "बिना जोखिम मुनाफा",
+        "ಖಚಿತ ಲಾಭ",
+        "ಹಣ ದ್ವಿಗುಣ",
+        "ಅಪಾಯವಿಲ್ಲದ ಹೂಡಿಕೆ"
+      ]
+    },
+    {
+      "category": "payment_request",
+      "label": "Suspicious payment or advance-fee request",
+      "weight": 20,
+      "patterns": [
+        "\\bprocessing\\s+fee\\b",
+        "\\badvance\\s+payment\\b",
+        "\\brefundable\\s+deposit\\b",
+        "\\bpay\\s+to\\s+claim\\b",
+        "\\bsend\\s+money\\s+immediately\\b",
+        "\\btransfer\\s+money\\s+now\\b",
+        "\\bscan\\s+(?:this\\s+|the\\s+)?qr\\s+code\\s+to\\s+receive\\b",
+        "\\bpay\\s+to\\s+receive\\b",
+        "\\bupi\\s+collect\\s+request\\b",
+        "\\bpurchase\\s+gift\\s+cards?\\b",
+        "पैसे जमा करें",
+        "पैसे भेजें",
+        "अग्रिम भुगतान",
+        "upi.{0,30}धोखाधड़ी",
+        "ಹಣ ಕಳುಹಿಸಿ",
+        "ಮುಂಗಡ ಪಾವತಿ",
+        "upi.{0,30}ವಂಚನೆ",
+        "(?:पैसे|रुपये|राशि).{0,20}(?:भेजो|भेजें|जमा करें)",
+        "(?:ಹಣ|ರೂಪಾಯಿ).{0,20}(?:ಪಾವತಿಸಿ|ಕಳುಹಿಸಿ)",
+        "(?:upi|ಯುಪಿಐ).{0,30}(?:ಪಾವತಿಸಿ|ಕಳುಹಿಸಿ)"
+      ]
+    },
+    {
+      "category": "delivery_scam",
+      "label": "Delivery or parcel-related request",
+      "weight": 15,
+      "patterns": [
+        "\\bdelivery\\s+(?:failed|pending|suspended)\\b",
+        "\\bparcel\\s+(?:held|blocked|returned)\\b",
+        "\\bupdate\\s+(?:your\\s+)?delivery\\s+address\\b",
+        "\\bpay\\s+(?:the\\s+)?delivery\\s+fee\\b",
+        "\\bcustoms\\s+clearance\\s+fee\\b",
+        "\\bpackage\\s+could\\s+not\\s+be\\s+delivered\\b",
+        "\\breschedule\\s+(?:your\\s+)?delivery\\b"
+      ]
+    },
+    {
+      "category": "impersonation",
+      "label": "Possible impersonation or authority claim",
+      "weight": 10,
+      "patterns": [
+        "\\bthis\\s+is\\s+your\\s+bank\\b",
+        "\\bfrom\\s+the\\s+fraud\\s+department\\b",
+        "\\bpolice\\s+department\\b",
+        "\\bcyber\\s+crime\\s+department\\b",
+        "\\bgovernment\\s+official\\b",
+        "\\bofficial\\s+support\\s+team\\b",
+        "\\bthis\\s+is\\s+my\\s+new\\s+number\\b",
+        "\\bdo\\s+not\\s+tell\\s+anyone\\b",
+        "\\bkeep\\s+this\\s+confidential\\b",
+        "पुलिस अधिकारी",
+        "सीबीआई अधिकारी",
+        "कस्टम अधिकारी",
+        "ಪೊಲೀಸ್ ಅಧಿಕಾರಿ",
+        "ಸಿಬಿಐ ಅಧಿಕಾರಿ"
+      ]
+    },
+    {
+      "category": "remote_access",
+      "label": "Remote access or software installation request",
+      "weight": 25,
+      "patterns": [
+        "\\binstall\\s+(?:the\\s+|this\\s+)?apk\\b",
+        "\\bdownload\\s+(?:the\\s+|this\\s+)?apk\\b",
+        "\\binstall\\s+anydesk\\b",
+        "\\binstall\\s+teamviewer\\b",
+        "\\binstall\\s+quicksupport\\b",
+        "\\benable\\s+remote\\s+access\\b",
+        "\\bgrant\\s+accessibility\\s+permission\\b",
+        "\\bdisable\\s+(?:your\\s+)?antivirus\\b",
+        "संदिग्ध ऐप इंस्टॉल",
+        "स्क्रीन शेयर करें",
+        "अनजान ऐप डाउनलोड",
+        "ಅನುಮಾನಾಸ್ಪದ ಅಪ್ಲಿಕೇಶನ್",
+        "ಸ್ಕ್ರೀನ್ ಹಂಚಿಕೊಳ್ಳಿ"
+      ]
+    },
+    {
+      "category": "phishing",
+      "label": "Possible phishing or fake verification",
+      "weight": 20,
+      "patterns": [
+        "\\bverify.{0,30}(?:click|link)\\b",
+        "\\bclick.{0,30}(?:verify|login|password)\\b",
+        "\\bphishing message\\b",
+        "फिशिंग संदेश",
+        "फर्जी लिंक",
+        "ಫಿಶಿಂಗ್ ಸಂದೇಶ",
+        "ನಕಲಿ ಲಿಂಕ್",
+        "लिंक.{0,30}(?:क्लिक|सत्यापित)",
+        "ಲಿಂಕ್.{0,30}(?:ಕ್ಲಿಕ್|ಪರಿಶೀಲಿಸಿ)"
+      ]
+    }
+  ],
+  "protected_domains": {
+    "paypal": [
+      "paypal.com"
+    ],
+    "google": [
+      "google.com"
+    ],
+    "microsoft": [
+      "microsoft.com",
+      "live.com"
+    ],
+    "amazon": [
+      "amazon.com",
+      "amazon.in"
+    ],
+    "apple": [
+      "apple.com"
+    ],
+    "sbi": [
+      "sbi.co.in",
+      "bank.sbi"
+    ],
+    "hdfc": [
+      "hdfcbank.com"
+    ],
+    "icici": [
+      "icicibank.com"
+    ],
+    "paytm": [
+      "paytm.com"
+    ],
+    "phonepe": [
+      "phonepe.com"
+    ],
+    "facebook": [
+      "facebook.com"
+    ],
+    "instagram": [
+      "instagram.com"
+    ],
+    "whatsapp": [
+      "whatsapp.com"
+    ],
+    "netflix": [
+      "netflix.com"
+    ]
+  },
+  "suspicious_terms": [
+    "login",
+    "verify",
+    "secure",
+    "account",
+    "update",
+    "password",
+    "wallet",
+    "payment",
+    "signin",
+    "sign-in",
+    "banking",
+    "credential",
+    "confirm",
+    "authentication",
+    "recover",
+    "suspended",
+    "unlock",
+    "urgent",
+    "validate"
+  ],
+  "shortener_domains": [
+    "bit.ly",
+    "buff.ly",
+    "cutt.ly",
+    "is.gd",
+    "ow.ly",
+    "rb.gy",
+    "rebrand.ly",
+    "shorturl.at",
+    "t.co",
+    "tiny.cc",
+    "tinyurl.com"
+  ],
+  "suspicious_extensions": [
+    ".exe",
+    ".scr",
+    ".bat",
+    ".cmd",
+    ".msi",
+    ".apk",
+    ".js",
+    ".vbs",
+    ".ps1"
+  ],
+  "email_brand_domains": {
+    "paypal": [
+      "paypal.com"
+    ],
+    "google": [
+      "google.com"
+    ],
+    "microsoft": [
+      "microsoft.com"
+    ],
+    "apple": [
+      "apple.com"
+    ],
+    "amazon": [
+      "amazon.com",
+      "amazon.in"
+    ],
+    "facebook": [
+      "facebook.com"
+    ],
+    "instagram": [
+      "instagram.com"
+    ],
+    "whatsapp": [
+      "whatsapp.com"
+    ],
+    "netflix": [
+      "netflix.com"
+    ],
+    "sbi": [
+      "sbi.co.in",
+      "bank.sbi"
+    ],
+    "hdfc": [
+      "hdfcbank.com"
+    ],
+    "icici": [
+      "icicibank.com"
+    ]
+  },
+  "free_email_domains": [
+    "aol.com",
+    "gmail.com",
+    "hotmail.com",
+    "icloud.com",
+    "outlook.com",
+    "proton.me",
+    "protonmail.com",
+    "yahoo.com"
+  ],
+  "attachment_pattern": "\\b[\\w.-]+\\.(?:exe|scr|bat|cmd|msi|apk|js|vbs|ps1|lnk|hta|jar|wsf|vbe|docm|xlsm|pptm|iso|img)\\b",
+  "url_pattern": "(?<![\\w@])(?:https?://|www\\.)[^\\s<>\"']+",
+  "limits": {
+    "url": 2048,
+    "message": 50000,
+    "sender": 100,
+    "subject": 200,
+    "extracted_urls": 30
+  }
+}

@@ -1,3 +1,4 @@
+import { resilientFetch } from "../services/resilience";
 
 import { useState } from "react";
 import {
@@ -31,7 +32,7 @@ export default function Auth({ onLogin }) {
       const isRegister = mode === "register";
       const endpoint = isRegister ? "register" : "login";
 
-      const response = await fetch(
+      const response = await resilientFetch(
         `${API_URL}/api/auth/${endpoint}`,
         {
           method: "POST",

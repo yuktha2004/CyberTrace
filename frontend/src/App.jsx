@@ -1,3 +1,5 @@
+import OfflineWorkspace from "./OfflineWorkspace";
+import { scannerFetch, localUrl } from "./services/fallbackIntegration";
 
 import { FileSearch } from "lucide-react";
 
@@ -48,6 +50,12 @@ import ScanResultDetails from "./components/ScanResultDetails";
 
 
 import { API_URL } from "./config/api";
+import {
+  resilientFetch,
+  useServiceHealth,
+  serviceLabels,
+  serviceColors
+} from "./services/resilience";
 
 const FileScanner = lazy(() => import("./FileScanner"));
 const ScreenshotScanner = lazy(() => import("./ScreenshotScanner"));
@@ -317,7 +325,7 @@ function GlobalThreatMonitor({ token }) {
       refreshing = true;
 
       try {
-        const response = await fetch(
+        const response = await resilientFetch(
           `${API_URL}/api/intelligence/overview`,
           {
             headers: {
@@ -605,7 +613,22 @@ function GlobalThreatMonitor({ token }) {
  */
 
 export default function App() {
+  const route = useLocation();
+
+  if (route.pathname === "/offline") {
+    return <OfflineWorkspace />;
+  }
+
+  return <AuthenticatedWorkspace />;
+}
+
+function AuthenticatedWorkspace() {
   const location = useLocation();
+  const serviceHealth = useServiceHealth();
+  const [sessionUnavailable, setSessionUnavailable] =
+    useState(false);
+  const [sessionAttempt, setSessionAttempt] =
+    useState(0);
 
   const [token, setToken] = useState(
     () => localStorage.getItem("cybertrace_token") || ""
@@ -722,7 +745,7 @@ export default function App() {
       }
 
       try {
-        const response = await fetch(
+        const response = await resilientFetch(
           `${API_URL}/api/auth/me`,
           {
             headers: {
@@ -731,9 +754,23 @@ export default function App() {
           }
         );
 
-        if (!response.ok) {
-          throw new Error("Session expired");
+        if (cancelled) return;
+
+        if (response.status === 401 ||
+            response.status === 403) {
+          localStorage.removeItem("cybertrace_token");
+          localStorage.removeItem("cybertrace_user");
+          setToken("");
+          setCurrentUser(null);
+          setSessionUnavailable(false);
+          return;
         }
+
+        if (!response.ok) {
+          throw new Error("Session service unavailable");
+        }
+
+        setSessionUnavailable(false);
 
         const user = await response.json();
 
@@ -747,12 +784,8 @@ export default function App() {
           );
         }
       } catch {
-        localStorage.removeItem("cybertrace_token");
-        localStorage.removeItem("cybertrace_user");
-
         if (!cancelled) {
-          setToken("");
-          setCurrentUser(null);
+          setSessionUnavailable(true);
         }
       } finally {
         if (!cancelled) {
@@ -766,7 +799,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sessionAttempt]);
 
   /*
    * Load saved multi-channel scan history
@@ -791,12 +824,12 @@ export default function App() {
           analysisResponse,
           evidenceResponse
         ] = await Promise.all([
-          fetch(
+          resilientFetch(
             `${API_URL}/api/analysis/history`,
             { headers }
           ),
 
-          fetch(
+          resilientFetch(
             `${API_URL}/api/evidence/`,
             { headers }
           )
@@ -963,7 +996,7 @@ export default function App() {
         Authorization: `Bearer ${token}`
       };
 
-      const evidenceResponse = await fetch(
+      const evidenceResponse = await scannerFetch(
         `${API_URL}/api/evidence/`,
         {
           method: "POST",
@@ -994,7 +1027,7 @@ export default function App() {
 
       const evidence = await evidenceResponse.json();
 
-      const analysisResponse = await fetch(
+      const analysisResponse = await scannerFetch(
         `${API_URL}/api/analysis/analyze-url/${evidence.id}`,
         {
           method: "POST",
@@ -1028,6 +1061,17 @@ export default function App() {
 
       await loadHistory();
     } catch (err) {
+      if (err.fallbackAllowed &&
+          localStorage.getItem("cybertrace_token") === token) {
+        try {
+          setResult(localUrl(value));
+          return;
+        } catch (localError) {
+          setError(localError.message);
+          return;
+        }
+      }
+
       setError(
         err.message ||
         "Could not connect to CyberTrace backend."
@@ -1040,6 +1084,42 @@ export default function App() {
   /*
    * Authentication screens
    */
+
+  if (sessionUnavailable) {
+    return (
+      <div className="auth-loading-screen">
+        <ShieldCheck size={32} />
+        <strong>Session verification unavailable</strong>
+        <span>{serviceLabels[serviceHealth]}</span>
+        <p style={{ textAlign: "center", maxWidth: 420 }}>
+          Your saved session has not been deleted.
+          Reconnect to verify your identity securely.
+        </p>
+        <button
+          className="scan-button"
+          onClick={() => {
+            setAuthReady(false);
+            setSessionUnavailable(false);
+            setSessionAttempt(n => n + 1);
+          }}
+        >
+          Retry connection
+        </button>
+        <a href="/offline" className="scan-button">
+          Open local scanner
+        </a>
+        <button
+          className="auth-logout"
+          onClick={() => {
+            handleLogout();
+            setSessionUnavailable(false);
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    );
+  }
 
   if (!authReady) {
     return (
@@ -1054,6 +1134,14 @@ export default function App() {
     return (
       <Suspense fallback={<WorkspaceLoading />}>
         <Auth onLogin={handleLogin} />
+        <div style={{
+          textAlign: "center",
+          padding: 16
+        }}>
+          <a href="/offline" style={{color: "#38bdf8"}}>
+            Continue with local scanner
+          </a>
+        </div>
       </Suspense>
     );
   }
@@ -1194,7 +1282,7 @@ export default function App() {
 
             <div className="protection-status">
               <span />
-              Analysis service ready
+              {serviceLabels[serviceHealth]}
             </div>
           </div>
 
@@ -1213,9 +1301,15 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
-            <span className="environment">
-              <span />
-              LOCAL ENVIRONMENT
+            <span
+              className="environment"
+              role="status"
+              style={{ color: serviceColors[serviceHealth] }}
+            >
+              <span style={{
+                background: serviceColors[serviceHealth]
+              }} />
+              {serviceLabels[serviceHealth]}
             </span>
 
             <div className="signed-in-user">

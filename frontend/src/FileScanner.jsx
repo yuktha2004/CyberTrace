@@ -1,3 +1,4 @@
+import { scannerFetch, localFile } from "./services/fallbackIntegration";
 import { useState, useRef } from "react";
 
 import {
@@ -58,7 +59,7 @@ export default function FileScanner({
       const body = new FormData();
       body.append("file", file);
 
-      const response = await fetch(
+      const response = await scannerFetch(
         `${apiUrl}/api/assistant/file-scan`,
         {
           method: "POST",
@@ -89,6 +90,20 @@ export default function FileScanner({
       setResult(data);
 
     } catch (err) {
+      if (err.fallbackAllowed &&
+          localStorage.getItem("cybertrace_token") === token) {
+        try {
+          const local = await localFile(file);
+          if (localStorage.getItem("cybertrace_token") === token) {
+            setResult(local);
+          }
+          return;
+        } catch (localError) {
+          setError(localError.message);
+          return;
+        }
+      }
+
       setError(err.message || "File analysis failed.");
     } finally {
       lock.current = false;

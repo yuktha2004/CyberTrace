@@ -1,212 +1,136 @@
-const CACHE_NAME = "cybertrace-pwa-v2";
-const CACHE_PREFIX = "cybertrace-pwa-";
 
-const OFFLINE_PAGE = "/offline.html";
+const CACHE_PREFIX = "cybertrace-pwa-";
+const CACHE_NAME = CACHE_PREFIX + "v3-69615f0befec8c33";
 
 const PUBLIC_ASSETS = [
-    OFFLINE_PAGE,
-    "/manifest.webmanifest",
-    "/pwa-icons/icon-192.png",
-    "/pwa-icons/icon-512.png",
-    "/pwa-icons/maskable-512.png",
-    "/pwa-icons/apple-touch-icon.png"
+  "/assets/AIAssistant-BRTafANQ.js",
+  "/assets/Auth-Be_N3lkW.css",
+  "/assets/Auth-DdUx7Ak1.js",
+  "/assets/CorrelationDashboard-BbRzTvXg.css",
+  "/assets/CorrelationDashboard-Bl4RkKk-.js",
+  "/assets/Dashboard-BA_cjnyr.js",
+  "/assets/FileScanner-DtoVyl2k.js",
+  "/assets/MessageScanner-CHEYp0ie.js",
+  "/assets/ScreenshotScanner-C5M9q0dJ.js",
+  "/assets/ThreatGlobe-BPpr0f-M.css",
+  "/assets/ThreatGlobe-DTD2CSsO.js",
+  "/assets/ThreatIntelligenceExplorer-DEWeattQ.js",
+  "/assets/assistantLanguage-BGf34UgX.js",
+  "/assets/index-ZDuEguQv.css",
+  "/assets/index-sg_6yqia.js",
+  "/assets/jsx-runtime-D3jfb0Ew.js",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/offline.html",
+  "/pwa-icons/apple-touch-icon.png",
+  "/pwa-icons/icon-192.png",
+  "/pwa-icons/icon-512.png",
+  "/pwa-icons/maskable-512.png"
 ];
+const ALLOWED = new Set(PUBLIC_ASSETS);
 
-// Install service worker
-self.addEventListener("install", (event) => {
-    event.waitUntil(
-        (async () => {
-            const cache = await caches.open(CACHE_NAME);
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
 
-            for (const asset of PUBLIC_ASSETS) {
-                const response = await fetch(asset, {
-                    cache: "no-store",
-                    credentials: "omit"
-                });
-
-                if (!response.ok) {
-                    throw new Error(
-                        "Unable to cache asset: " + asset
-                    );
-                }
-
-                if (asset === OFFLINE_PAGE) {
-                    const html = await response.clone().text();
-
-                    if (
-                        !html.trim() ||
-                        !html.includes("CyberTrace | Offline")
-                    ) {
-                        throw new Error(
-                            "Invalid offline fallback page"
-                        );
-                    }
-                }
-
-                await cache.put(asset, response);
-            }
-
-            await self.skipWaiting();
-        })()
-    );
-});
-
-// Activate service worker
-self.addEventListener("activate", (event) => {
-    event.waitUntil(
-        (async () => {
-            const cacheNames = await caches.keys();
-
-            await Promise.all(
-                cacheNames
-                    .filter(
-                        (name) =>
-                            name.startsWith(CACHE_PREFIX) &&
-                            name !== CACHE_NAME
-                    )
-                    .map((name) => caches.delete(name))
-            );
-
-            await self.clients.claim();
-        })()
-    );
-});
-
-// Retrieve the offline fallback page
-async function getOfflineResponse() {
     try {
-        const cache = await caches.open(CACHE_NAME);
+      for (const path of PUBLIC_ASSETS) {
+        const response = await fetch(path, {
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error"
+        });
 
-        const response = await cache.match(OFFLINE_PAGE);
-
-        if (response) {
-            const html = await response.text();
-
-            if (html.trim()) {
-                return new Response(html, {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "text/html; charset=UTF-8",
-                        "Cache-Control": "no-store"
-                    }
-                });
-            }
+        if (!response.ok) {
+          throw new Error("Cache failed: " + path);
         }
+
+        const type = response.headers.get("Content-Type") || "";
+
+        if (path.endsWith(".js") && !/javascript|ecmascript/i.test(type)) {
+          throw new Error("Invalid JavaScript: " + path);
+        }
+
+        if (path.endsWith(".css") && !type.includes("text/css")) {
+          throw new Error("Invalid stylesheet: " + path);
+        }
+
+        await cache.put(path, response);
+      }
     } catch (error) {
-        console.error(
-            "[CyberTrace PWA] Offline cache error:",
-            error
-        );
+      await caches.delete(CACHE_NAME);
+      throw error;
+    }
+  })());
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(CACHE_PREFIX) &&
+          name !== CACHE_NAME) {
+        await caches.delete(name);
+      }
     }
 
-    // Emergency fallback if the cached page is unavailable
-    return new Response(
-        `<!doctype html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport"
-                  content="width=device-width, initial-scale=1">
-            <title>CyberTrace | Offline</title>
-        </head>
-        <body style="
-            margin:0;
-            padding:40px 20px;
-            background:#07111f;
-            color:#e2e8f0;
-            font-family:Arial,sans-serif;
-            text-align:center;
-        ">
-            <h1 style="color:#38bdf8">CyberTrace</h1>
-            <h2>You're currently offline</h2>
-            <p>Please reconnect to access CyberTrace.</p>
-            <p>Avoid opening suspicious links or sharing OTPs.</p>
-            <a href="/" style="color:#38bdf8">
-                Retry Connection
-            </a>
-        </body>
-        </html>`,
-        {
-            status: 503,
-            headers: {
-                "Content-Type": "text/html; charset=UTF-8",
-                "Cache-Control": "no-store"
-            }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  if (request.method !== "GET" ||
+      url.origin !== self.location.origin ||
+      request.headers.has("Authorization") ||
+      url.pathname === "/api" ||
+      url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+
+      try {
+        const response = await fetch(request, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000)
+        });
+
+        if (response.ok || response.status < 500) {
+          return response;
         }
-    );
-}
+      } catch {
+        // Use cached local workspace.
+      }
 
-// Handle network requests
-self.addEventListener("fetch", (event) => {
-    const request = event.request;
-    const url = new URL(request.url);
-
-    // Never intercept non-GET requests
-    if (request.method !== "GET") {
-        return;
-    }
-
-    // Never intercept external requests
-    if (url.origin !== self.location.origin) {
-        return;
-    }
-
-    // Never intercept backend API requests
-    if (
-        url.pathname === "/api" ||
-        url.pathname.startsWith("/api/")
-    ) {
-        return;
-    }
-
-    // Never intercept authorized requests
-    if (request.headers.has("Authorization")) {
-        return;
-    }
-
-    // Network-first navigation
-    if (request.mode === "navigate") {
-        event.respondWith(
-            (async () => {
-                try {
-                    const response = await fetch(request, {
-                        cache: "no-store"
-                    });
-
-                    if (response.status >= 500) {
-                        return getOfflineResponse();
-                    }
-
-                    return response;
-                } catch {
-                    return getOfflineResponse();
-                }
-            })()
+      if (url.pathname !== "/offline") {
+        return Response.redirect(
+          new URL("/offline", self.location.origin),
+          302
         );
+      }
 
-        return;
-    }
+      return (
+        await cache.match("/index.html") ||
+        await cache.match("/offline.html") ||
+        new Response("Offline cache unavailable.", {
+          status: 503
+        })
+      );
+    })());
 
-    // Cache only explicitly approved public assets
-    if (
-        PUBLIC_ASSETS.includes(url.pathname) &&
-        url.search === ""
-    ) {
-        event.respondWith(
-            (async () => {
-                const cache = await caches.open(CACHE_NAME);
+    return;
+  }
 
-                const cachedResponse =
-                    await cache.match(url.pathname);
+  if (ALLOWED.has(url.pathname) && !url.search) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
 
-                if (cachedResponse) {
-                    return cachedResponse;
-                }
-
-                return fetch(request);
-            })()
-        );
-    }
-
-    // All other requests use normal browser networking
+      return await cache.match(url.pathname) ||
+        fetch(request);
+    })());
+  }
 });
