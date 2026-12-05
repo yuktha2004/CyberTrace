@@ -371,6 +371,18 @@ def cloud_attempt(provider, message):
             return None
 
         if code != 200:
+            try:
+                error = response.json()
+                if isinstance(error, list):
+                    error = error[0] if error else {}
+                error = error.get("error", {})
+                reason = str(error.get("message", "Unknown error"))
+                for secret in (provider["key"], message, SYSTEM_PROMPT):
+                    if secret:
+                        reason = reason.replace(secret, "[REDACTED]")
+                logger.warning("Cloud AI rejection: %s", reason[:500])
+            except (ValueError, TypeError, AttributeError):
+                logger.warning("Cloud AI rejection: error details unavailable")
             mark_provider(name, "unavailable", 60)
             return None
 
