@@ -345,12 +345,12 @@ def cloud_attempt(provider, message):
                 "max_tokens": 1024 if provider["model"].startswith(("gemini-", "models/gemini-")) else 180,
                 **({"reasoning_effort": "low"} if provider["model"].startswith(("gemini-", "models/gemini-")) else {})
             },
-            timeout=(4, 12),
+            timeout=(5, 30) if provider["model"].startswith(("gemini-", "models/gemini-")) else (4, 12),
             allow_redirects=False
         )
 
         code = response.status_code
-        logger.info("Cloud AI provider status: %s HTTP %s", name, code)
+        logger.warning("Cloud AI provider status: %s HTTP %s", name, code)
 
         if code == 429:
             try:
@@ -398,7 +398,8 @@ def cloud_attempt(provider, message):
         KeyError,
         IndexError,
         TypeError
-    ):
+    ) as exc:
+        logger.warning("Cloud AI failure: provider=%s exception=%s", name, type(exc).__name__)
         mark_provider(name, "unavailable", 60)
         return None
 
