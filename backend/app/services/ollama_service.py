@@ -345,7 +345,7 @@ def cloud_attempt(provider, message):
                 "max_tokens": 1024 if provider["model"].startswith(("gemini-", "models/gemini-")) else 180,
                 **({"reasoning_effort": "low"} if provider["model"].startswith(("gemini-", "models/gemini-")) else {})
             },
-            timeout=(5, 30) if provider["model"].startswith(("gemini-", "models/gemini-")) else (4, 12),
+            timeout=(5, 60) if provider["model"].startswith(("gemini-", "models/gemini-")) else (4, 12),
             allow_redirects=False
         )
 
