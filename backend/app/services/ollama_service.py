@@ -342,13 +342,15 @@ def cloud_attempt(provider, message):
                     }
                 ],
                 "temperature": 0.2,
-                "max_tokens": 180
+                "max_tokens": 1024 if provider["model"].startswith(("gemini-", "models/gemini-")) else 180,
+                **({"reasoning_effort": "low"} if provider["model"].startswith(("gemini-", "models/gemini-")) else {})
             },
             timeout=(4, 12),
             allow_redirects=False
         )
 
         code = response.status_code
+        logger.info("Cloud AI provider status: %s HTTP %s", name, code)
 
         if code == 429:
             try:
@@ -372,7 +374,12 @@ def cloud_attempt(provider, message):
             mark_provider(name, "unavailable", 60)
             return None
 
-        content = response.json()["choices"][0]["message"]["content"]
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            logger.warning("Cloud AI response truncated: %s", name)
+            mark_provider(name, "invalid_response", 60)
+            return None
+        content = choice["message"]["content"]
 
         if not isinstance(content, str) or not content.strip():
             mark_provider(name, "invalid_response", 60)
